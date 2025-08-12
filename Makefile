@@ -32,6 +32,16 @@ DEBUG_FLAGS := -g3 -ggdb -DDEBUG
 RELEASE_FLAGS := -DNDEBUG -flto
 INCLUDE_FLAGS := -I$(INCLUDE_DIR)
 
+# Platform-specific commands
+ifeq ($(OS), Windows_NT)
+    RM := rmdir /s /q
+    MKDIR := mkdir
+    CAT := type
+else
+    RM := rm -rf
+    MKDIR := mkdir -p
+    CAT := cat
+endif
 # Advanced optimization flags
 FAST_MATH := -ffast-math -funsafe-math-optimizations
 INLINE_FLAGS := -finline-functions -finline-limit=300
@@ -39,12 +49,219 @@ VECTORIZATION := -ftree-vectorize -fvectorize-slp-aggressive
 PROFILE_FLAGS := -fprofile-generate -fprofile-use=default.profdata
 
 # Architecture-specific optimizations
-ifeq ($(shell uname -m), x86_64)
+ifeq ($(OS), Windows_NT)
     ARCH_FLAGS := -msse4.2 -mavx2 -mfma
+else
+    ifeq ($(shell uname -m), x86_64)
+        ARCH_FLAGS := -msse4.2 -mavx2 -mfma
+    endif
 endif
 
 # Build configuration
 BUILD_TYPE ?= Release
+ifeq ($(BUILD_TYPE), Debug)
+    CXXFLAGS := $(CXXSTD) $(WARNINGS) $(DEBUG_FLAGS) $(INCLUDE_FLAGS)
+else ifeq ($(BUILD_TYPE), Profile)
+    CXXFLAGS := $(CXXSTD) $(OPTIMIZATION) $(WARNINGS) $(PROFILE_FLAGS) $(INCLUDE_FLAGS) $(ARCH_FLAGS)
+else ifeq ($(BUILD_TYPE), Fast)
+    CXXFLAGS := $(CXXSTD) $(OPTIMIZATION) $(FAST_MATH) $(INLINE_FLAGS) $(VECTORIZATION) $(INCLUDE_FLAGS) $(ARCH_FLAGS) -DFAST_BUILD
+else
+    CXXFLAGS := $(CXXSTD) $(OPTIMIZATION) $(WARNINGS) $(RELEASE_FLAGS) $(INCLUDE_FLAGS) $(ARCH_FLAGS)
+endif
+
+# Link flags
+LDFLAGS := -pthread
+LIBS := -lm
+
+# Add platform-specific libraries
+ifeq ($(OS), Windows_NT)
+    LIBS += -lkernel32 -luser32 -lgdi32
+    EXECUTABLE_EXT := .exe
+else
+    LIBS += -ldl
+    EXECUTABLE_EXT :=
+endif
+
+# Add LZ4 compression support (optional)
+# LIBS += -llz4
+
+# JIT compilation support
+ifeq ($(OS), Windows_NT)
+    CXXFLAGS += -DJIT_X64_SUPPORT
+    # Note: JIT libraries may need to be installed separately on Windows
+else
+    ifeq ($(shell uname -m), x86_64)
+        CXXFLAGS += -DJIT_X64_SUPPORT
+        LIBS += -ljit
+    endif
+endif
+
+# Source files
+CORE_SOURCES := $(wildcard $(SRC_DIR)/core/*.cpp)
+MEMORY_SOURCES := $(wildcard $(SRC_DIR)/memory/*.cpp)
+CPU_SOURCES := $(wildcard $(SRC_DIR)/cpu/*.cpp)
+PPU_SOURCES := $(wildcard $(SRC_DIR)/ppu/*.cpp)
+APU_SOURCES := $(wildcard $(SRC_DIR)/apu/*.cpp)
+JIT_SOURCES := $(wildcard $(SRC_DIR)/jit/*.cpp)
+SYSTEM_SOURCES := $(wildcard $(SRC_DIR)/systems/*.cpp)
+UTIL_SOURCES := $(wildcard $(SRC_DIR)/util/*.cpp)
+
+ALL_SOURCES := $(CORE_SOURCES) $(MEMORY_SOURCES) $(CPU_SOURCES) $(PPU_SOURCES) \
+               $(APU_SOURCES) $(JIT_SOURCES) $(SYSTEM_SOURCES) $(UTIL_SOURCES)
+
+# Object files
+ALL_OBJECTS := $(ALL_SOURCES:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
+
+# Main executable
+MAIN_SOURCE := $(SRC_DIR)/main.cpp
+MAIN_OBJECT := $(OBJ_DIR)/main.o
+MAIN_TARGET := $(TARGET_DIR)/$(PROJECT_NAME)$(EXECUTABLE_EXT)
+
+# Test executable
+TEST_SOURCES := $(wildcard $(TEST_DIR)/*.cpp)
+TEST_OBJECTS := $(TEST_SOURCES:$(TEST_DIR)/%.cpp=$(OBJ_DIR)/test/%.o)
+TEST_TARGET := $(TARGET_DIR)/test_$(PROJECT_NAME)$(EXECUTABLE_EXT)
+
+# Static library
+STATIC_LIB := $(LIB_DIR)/lib$(PROJECT_NAME).a
+
+# Shared library
+SHARED_LIB := $(LIB_DIR)/lib$(PROJECT_NAME).so
+
+# Default target
+.PHONY: all
+all: directories $(MAIN_TARGET)
+
+# Debug build
+.PHONY: debug
+debug:
+	$(MAKE) BUILD_TYPE=Debug all
+
+# Release build  
+.PHONY: release
+release:
+	$(MAKE) BUILD_TYPE=Release all
+
+# Profile build with PGO
+.PHONY: profile
+profile:
+	$(MAKE) BUILD_TYPE=Profile all
+
+# Fast build for development
+.PHONY: fast
+fast:
+	$(MAKE) BUILD_TYPE=Fast all
+
+# Create directories
+.PHONY: directories
+directories:
+	$(MKDIR) $(BUILD_DIR) $(TARGET_DIR) $(OBJ_DIR) $(LIB_DIR)
+	$(MKDIR) $(OBJ_DIR)/core $(OBJ_DIR)/memory $(OBJ_DIR)/cpu
+	$(MKDIR) $(OBJ_DIR)/ppu $(OBJ_DIR)/apu $(OBJ_DIR)/jit
+	$(MKDIR) $(OBJ_DIR)/systems $(OBJ_DIR)/util $(OBJ_DIR)/test
+
+# Main executable
+$(MAIN_TARGET): $(ALL_OBJECTS) $(MAIN_OBJECT)
+	@echo "Linking main executable..."
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
+	@echo "Built $(PROJECT_NAME) v$(VERSION)"
+
+# Static library
+$(STATIC_LIB): $(ALL_OBJECTS)
+	@echo "Creating static library..."
+	$(AR) rcs $@ $^
+
+# Shared library
+$(SHARED_LIB): $(ALL_OBJECTS)
+	@echo "Creating shared library..."
+	$(CXX) -shared $(LDFLAGS) -o $@ $^ $(LIBS)
+
+# Test executable
+$(TEST_TARGET): $(ALL_OBJECTS) $(TEST_OBJECTS)
+	@echo "Linking test executable..."
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
+
+# Object file compilation
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
+	@echo "Compiling $<..."
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(OBJ_DIR)/test/%.o: $(TEST_DIR)/%.cpp
+	@echo "Compiling test $<..."
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+# Advanced build targets
+
+# Profile-guided optimization build
+.PHONY: pgo
+pgo: clean
+	@echo "Building with profile generation..."
+	$(MAKE) BUILD_TYPE=Profile CXXFLAGS="$(CXXFLAGS) -fprofile-generate" all
+	@echo "Running profiling workload..."
+	$(MAIN_TARGET) --profile-run
+	@echo "Building optimized version..."
+	$(MAKE) clean-objects
+	$(MAKE) BUILD_TYPE=Profile CXXFLAGS="$(CXXFLAGS) -fprofile-use" all
+
+# Link-time optimization build
+.PHONY: lto
+lto:
+	$(MAKE) CXXFLAGS="$(CXXFLAGS) -flto" LDFLAGS="$(LDFLAGS) -flto" all
+
+# Sanitizer builds
+.PHONY: asan
+asan:
+	$(MAKE) BUILD_TYPE=Debug CXXFLAGS="$(CXXFLAGS) -fsanitize=address -fno-omit-frame-pointer" \
+		LDFLAGS="$(LDFLAGS) -fsanitize=address" all
+
+.PHONY: tsan
+tsan:
+	$(MAKE) BUILD_TYPE=Debug CXXFLAGS="$(CXXFLAGS) -fsanitize=thread" \
+		LDFLAGS="$(LDFLAGS) -fsanitize=thread" all
+
+.PHONY: ubsan
+ubsan:
+	$(MAKE) BUILD_TYPE=Debug CXXFLAGS="$(CXXFLAGS) -fsanitize=undefined" \
+		LDFLAGS="$(LDFLAGS) -fsanitize=undefined" all
+
+# Memory sanitizer
+.PHONY: msan
+msan:
+	$(MAKE) BUILD_TYPE=Debug CXXFLAGS="$(CXXFLAGS) -fsanitize=memory -fno-omit-frame-pointer" \
+		LDFLAGS="$(LDFLAGS) -fsanitize=memory" all
+
+# Testing targets
+.PHONY: test
+test: $(TEST_TARGET)
+	@echo "Running unit tests..."
+	$(TEST_TARGET)
+
+.PHONY: test-valgrind
+test-valgrind: $(TEST_TARGET)
+	@echo "Running tests with Valgrind..."
+	valgrind --tool=memcheck --leak-check=full --show-leak-kinds=all $(TEST_TARGET)
+
+.PHONY: test-coverage
+test-coverage:
+	$(MAKE) BUILD_TYPE=Debug CXXFLAGS="$(CXXFLAGS) --coverage" \
+		LDFLAGS="$(LDFLAGS) --coverage" test
+	@echo "Generating coverage report..."
+	gcov $(ALL_SOURCES)
+	lcov --capture --directory . --output-file coverage.info
+	genhtml coverage.info --output-directory coverage_report
+
+# Benchmarking
+.PHONY: benchmark
+benchmark: release
+	@echo "Running performance benchmarks..."
+	$(MAIN_TARGET) --benchmark --iterations=1000
+
+.PHONY: benchmark-profile
+benchmark-profile: profile
+	@echo "Running profiled benchmarks..."
+	$(MAIN_TARGET) --benchmark --profile --iterations=10000
+
+# Compiler flags based on build type
 ifeq ($(BUILD_TYPE), Debug)
     CXXFLAGS := $(CXXSTD) $(WARNINGS) $(DEBUG_FLAGS) $(INCLUDE_FLAGS)
 else ifeq ($(BUILD_TYPE), Profile)
@@ -264,7 +481,11 @@ $(OBJ_DIR)/%.d: $(SRC_DIR)/%.cpp | $(OBJ_DIR) $(OBJ_DIR)/core $(OBJ_DIR)/memory 
 .PHONY: clean clean-all distclean
 clean:
 	@echo "Cleaning build files..."
+ifeq ($(OS), Windows_NT)
+	if exist build $(RM) build
+else
 	$(RM) $(BUILD_DIR)
+endif
 
 clean-all: clean
 	@echo "Cleaning all generated files..."

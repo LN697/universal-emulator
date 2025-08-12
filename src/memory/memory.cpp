@@ -1,33 +1,118 @@
 #include "memory/memory.hpp"
 #include <algorithm>
 #include <fstream>
+#include <sstream>
 #include <cstring>
+#include <chrono>
+#include <thread>
 #include <iostream>
 
 namespace Emulator::Memory {
-    // MMU Implementation
-    MMU::MMU(u32 address_space_size) 
-        : address_space_size_(address_space_size), memory_(address_space_size, 0) {}
+    
+    MMU::MMU(u32 address_space_size, u32 tlb_size, u32 cache_size)
+        : address_space_size_(address_space_size), tlb_size_(tlb_size) {
+        
+        memory_.resize(address_space_size, 0);
+        tlb_.resize(tlb_size);
+        
+        // Initialize cache levels
+        CacheLevel l1_cache;
+        l1_cache.size = cache_size;
+        l1_cache.line_size = 64;
+        l1_cache.associativity = 4;
+        l1_cache.cache_data.resize(cache_size / l1_cache.line_size);
+        l1_cache.valid_bits.resize(cache_size / l1_cache.line_size);
+        l1_cache.tag_array.resize(cache_size / l1_cache.line_size);
+        
+        for (auto& set : l1_cache.cache_data) {
+            set.resize(l1_cache.associativity, 0);
+        }
+        for (auto& set : l1_cache.valid_bits) {
+            set.resize(l1_cache.associativity, false);
+        }
+        for (auto& set : l1_cache.tag_array) {
+            set.resize(l1_cache.associativity, 0);
+        }
+        
+        cache_levels_.push_back(std::move(l1_cache));
+        
+        // Initialize prefetching thread
+        if (prefetch_enabled_) {
+            prefetch_active_ = true;
+            prefetch_thread_ = std::thread(&MMU::PrefetchWorker, this);
+        }
+        
+        last_access_time_ = std::chrono::high_resolution_clock::now();
+    }
     
     MemoryAccessResult MMU::Read8(Address address) {
-        std::lock_guard<std::mutex> lock(memory_mutex_);
+        auto start_time = std::chrono::high_resolution_clock::now();
         MemoryAccessResult result;
         
-        address = ResolveAddress(address);
-        
-        if (!CheckPermissions(address, Core::MemoryAccessType::READ)) {
-            result.success = false;
+        // Check for attached devices first
+        auto device = GetDevice(address);
+        if (device) {
+            auto device_result = device->Read(address, 1);
+            result.success = device_result.success;
+            result.data = device_result.data & 0xFF;
+            result.cycles = device_result.cycles;
             return result;
         }
         
-        // Check cache first
-        if (cache_enabled_) {
-            auto cache_it = cache_.find(address);
-            if (cache_it != cache_.end()) {
-                result.success = true;
-                result.data = cache_it->second;
-                result.cycles = 1;
+        // TLB lookup for address translation
+        Address physical_address = TranslateAddress(address);
+        result.physical_address = physical_address;
+        result.tlb_hit = (physical_address != address); // If translation occurred
+        
+        // Check memory protection
+        if (!CheckAccess(address, MemoryAccessType::READ)) {
+            result.success = false;
+            result.interrupt_type = Core::InterruptType::MEMORY_PROTECTION;
+            result.triggered_interrupt = true;
+            return result;
+        }
+        
+        // Cache lookup
+        u32 cached_data;
+        bool cache_hit = CacheLookup(physical_address, cached_data, 1);
+        result.cache_hit = cache_hit;
+        
+        if (cache_hit) {
+            result.data = cached_data & 0xFF;
+            result.cycles = 1; // Cache hit is fast
+        } else {
+            // Physical memory access
+            if (physical_address >= memory_.size()) {
+                result.success = false;
                 return result;
+            }
+            
+            std::shared_lock<std::shared_mutex> lock(memory_mutex_);
+            result.data = memory_[physical_address];
+            
+            // Store in cache
+            CacheStore(physical_address, result.data, 1);
+            
+            // Calculate timing
+            auto region = FindRegion(address);
+            result.cycles = region ? region->timing.CalculateAccessTime(MemoryAccessType::READ, false) : 1;
+        }
+        
+        // Trigger watchpoints
+        TriggerWatchpoints(address, result.data, MemoryAccessType::READ);
+        
+        // Update statistics
+        UpdateAccessStatistics(result.cycles, cache_hit, result.tlb_hit);
+        stats_.total_reads++;
+        
+        // Add to prefetch queue if enabled
+        if (prefetch_enabled_) {
+            AddToPrefetchQueue(address + 1);
+        }
+        
+        result.success = true;
+        return result;
+    }
             }
         }
         
