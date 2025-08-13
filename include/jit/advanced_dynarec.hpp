@@ -13,8 +13,12 @@
 #include <chrono>
 #include <queue>
 #include <bitset>
+#include <chrono>
 
 namespace Emulator::JIT {
+    // Import Core types for convenience
+    using namespace Core;
+    
     /**
      * @brief Advanced JIT compilation modes
      */
@@ -192,11 +196,18 @@ namespace Emulator::JIT {
      */
     class ExecutionProfiler {
     public:
+        ExecutionProfiler();
+        ~ExecutionProfiler();
+        
         struct ProfileData {
             u64 execution_count = 0;
             u64 total_cycles = 0;
             f64 average_cycles = 0.0;
             bool is_hot_spot = false;
+            
+            // Timing information
+            std::chrono::high_resolution_clock::time_point last_execution;
+            f64 hotness_score = 0.0;
             
             // Branch prediction data
             std::unordered_map<Address, u64> branch_taken_count;
@@ -221,8 +232,10 @@ namespace Emulator::JIT {
         void RecordLoop(Address loop_header, u32 iterations);
         
         ProfileData GetProfileData(Address address) const;
+        ProfileData GetProfile(Address address) const;  // Alias for compatibility
         std::vector<Address> GetHotSpots(u32 threshold = 1000) const;
         f64 GetBranchPredictionAccuracy(Address address) const;
+        u32 GetProfileCount() const;
         
         void Reset();
         void SaveProfile(const std::string& filename) const;
@@ -374,10 +387,10 @@ namespace Emulator::JIT {
         bool has_bmi2_ = false;
         
         void DetectCPUFeatures();
-        void EmitFunction(X64Assembler& asm, const std::vector<IRInstruction>& ir);
-        void EmitInstruction(X64Assembler& asm, const IRInstruction& instr);
-        void EmitPrologue(X64Assembler& asm);
-        void EmitEpilogue(X64Assembler& asm);
+        void EmitFunction(X64Assembler& assembler, const std::vector<IRInstruction>& ir);
+        void EmitInstruction(X64Assembler& assembler, const IRInstruction& instr);
+        void EmitPrologue(X64Assembler& assembler);
+        void EmitEpilogue(X64Assembler& assembler);
     };
 
     /**

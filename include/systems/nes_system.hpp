@@ -183,7 +183,7 @@ namespace Emulator::Systems::NES {
         explicit NesPPU();
         
         // NES-specific PPU registers
-        enum class PPURegister : Core::u8 {
+        enum class PPURegister : Core::u16 {
             PPUCTRL = 0x2000,
             PPUMASK = 0x2001,
             PPUSTATUS = 0x2002,
@@ -232,7 +232,7 @@ namespace Emulator::Systems::NES {
         explicit NesAPU();
         
         // NES-specific APU registers
-        enum class APURegister : Core::u8 {
+        enum class APURegister : Core::u16 {
             SQ1_VOL = 0x4000,    // Square 1 volume/duty
             SQ1_SWEEP = 0x4001,  // Square 1 sweep
             SQ1_LO = 0x4002,     // Square 1 frequency low

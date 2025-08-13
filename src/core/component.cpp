@@ -5,6 +5,19 @@
 namespace Emulator::Core {
     Component::Component(const std::string& name) : name_(name) {}
     
+    bool Component::Initialize() {
+        initialized_ = true;
+        return true;
+    }
+    
+    void Component::Reset() {
+        // Default implementation - can be overridden by derived classes
+    }
+    
+    void Component::Shutdown() {
+        initialized_ = false;
+    }
+    
     EmulatorSystem::EmulatorSystem(const std::string& system_name) 
         : system_name_(system_name) {
         last_frame_time_ = std::chrono::high_resolution_clock::now();

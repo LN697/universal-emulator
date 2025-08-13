@@ -175,7 +175,7 @@ namespace Emulator::Systems::GameBoy {
         explicit GameBoyPPU();
         
         // Game Boy LCD control registers
-        enum class LCDRegister : Core::u8 {
+        enum class LCDRegister : Core::u16 {
             LCDC = 0xFF40,  // LCD Control
             STAT = 0xFF41,  // LCD Status
             SCY = 0xFF42,   // Scroll Y
@@ -243,7 +243,7 @@ namespace Emulator::Systems::GameBoy {
         explicit GameBoyAPU();
         
         // Game Boy audio registers
-        enum class AudioRegister : Core::u8 {
+        enum class AudioRegister : Core::u16 {
             NR10 = 0xFF10,   // Channel 1 Sweep
             NR11 = 0xFF11,   // Channel 1 Length/Wave pattern duty
             NR12 = 0xFF12,   // Channel 1 Volume envelope

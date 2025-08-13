@@ -5,6 +5,7 @@
 #include <vector>
 #include <functional>
 #include <mutex>
+#include <shared_mutex>
 #include <atomic>
 #include <memory>
 #include <chrono>
@@ -14,16 +15,18 @@
 #include <algorithm>
 
 namespace Emulator::Memory {
+    using namespace Core;
+    
     /**
      * @brief Memory access types for more granular control
      */
     enum class MemoryAccessType : u8 {
-        READ = 0x01,
-        WRITE = 0x02,
-        EXECUTE = 0x04,
-        DMA = 0x08,
-        SPECIAL = 0x10,
-        ALL = 0xFF
+        read = 0x01,
+        write = 0x02,
+        execute = 0x04,
+        dma = 0x08,
+        special = 0x10,
+        all = 0xFF
     };
 
     /**
@@ -52,8 +55,8 @@ namespace Emulator::Memory {
         bool has_wait_states = false;
         
         CycleCount CalculateAccessTime(MemoryAccessType type, bool cache_hit = false) const {
-            CycleCount base = (type == MemoryAccessType::READ) ? read_latency : write_latency;
-            if (cache_hit) base = std::max(1u, base / 2);
+            CycleCount base = (type == MemoryAccessType::read) ? read_latency : write_latency;
+            if (cache_hit) base = std::max(static_cast<CycleCount>(1), base / 2);
             return base + setup_cycles + (has_wait_states ? 1 : 0);
         }
     };
@@ -126,11 +129,11 @@ namespace Emulator::Memory {
         
         bool HasPermission(MemoryAccessType access) const {
             switch (access) {
-                case MemoryAccessType::READ:
+                case MemoryAccessType::read:
                     return !(static_cast<u32>(protection) & static_cast<u32>(MemoryProtection::WRITE_ONLY));
-                case MemoryAccessType::WRITE:
+                case MemoryAccessType::write:
                     return !(static_cast<u32>(protection) & static_cast<u32>(MemoryProtection::READ_ONLY));
-                case MemoryAccessType::EXECUTE:
+                case MemoryAccessType::execute:
                     return !(static_cast<u32>(protection) & static_cast<u32>(MemoryProtection::NO_EXECUTE));
                 default:
                     return true;
@@ -152,6 +155,17 @@ namespace Emulator::Memory {
         }
     };
     
+    /**
+     * @brief Banking controller interface for memory mappers
+     */
+    class IBankingController {
+    public:
+        virtual ~IBankingController() = default;
+        virtual bool SwitchBank(u8 bank_id, Address base_address) = 0;
+        virtual u8 GetCurrentBank(Address address) const = 0;
+        virtual void Reset() = 0;
+    };
+
     /**
      * @brief Enhanced memory access result with detailed information
      */
@@ -198,24 +212,17 @@ namespace Emulator::Memory {
         virtual void SetWriteCallback(Address address, Core::MemoryAccessCallback callback) = 0;
         virtual void ClearCallbacks(Address address) = 0;
         
-        // Memory management
-        virtual void Clear() = 0;
+        // Memory information
         virtual u32 GetTotalSize() const = 0;
         virtual bool IsValidAddress(Address address) const = 0;
     };
-    
+
     /**
-     * @brief Advanced Memory Management Unit with TLB, caching, and banking
+     * @brief Memory Management Unit with banking, mirroring, and caching
      */
     class MMU : public IMemory {
     public:
-        static constexpr u32 DEFAULT_TLB_SIZE = 64;
-        static constexpr u32 DEFAULT_CACHE_SIZE = 1024;
-        static constexpr u32 DEFAULT_PAGE_SIZE = 4096;
-        
-        explicit MMU(u32 address_space_size = 0x10000, 
-                    u32 tlb_size = DEFAULT_TLB_SIZE,
-                    u32 cache_size = DEFAULT_CACHE_SIZE);
+        explicit MMU(u32 total_size);
         ~MMU() override = default;
         
         // IMemory implementation
@@ -238,253 +245,179 @@ namespace Emulator::Memory {
         void SetWriteCallback(Address address, Core::MemoryAccessCallback callback) override;
         void ClearCallbacks(Address address) override;
         
-        void Clear() override;
         u32 GetTotalSize() const override;
         bool IsValidAddress(Address address) const override;
         
-        // Enhanced banking support with multiple bank controllers
-        struct BankController {
-            u8 id;
-            std::vector<u8*> banks;
-            u32 bank_size;
-            u8 current_bank = 0;
-            Address mapped_address;
-            bool enabled = true;
-            std::function<void(u8, u8)> switch_callback;
-        };
+        // MMU-specific functionality
+        void SetBank(u8 bank_id, Address base_address, u32 size, const u8* data);
+        bool SwitchBank(u8 bank_id, Address base_address);
+        u8 GetCurrentBank(Address address) const;
         
-        void AddBankController(u8 controller_id, Address base_address, 
-                              u32 bank_size, const std::vector<u8*>& banks);
-        void SwitchBank(u8 controller_id, u8 bank_number);
-        u8 GetCurrentBank(u8 controller_id) const;
-        void SetBankSwitchCallback(u8 controller_id, std::function<void(u8, u8)> callback);
+        void SetMirror(Address source_start, Address source_end, Address dest_start, Address dest_end);
+        bool DMATransfer(Address source, Address dest, u32 size);
         
-        // Translation Lookaside Buffer (TLB) management
-        bool AddTLBEntry(Address virtual_addr, Address physical_addr, 
-                        u32 page_size = DEFAULT_PAGE_SIZE, 
-                        MemoryProtection protection = MemoryProtection::NONE);
-        void InvalidateTLB();
-        void InvalidateTLBEntry(Address virtual_addr);
-        TLBEntry* FindTLBEntry(Address virtual_addr);
-        void FlushTLB();
+        // Debugging
+        void AddWatchpoint(const MemoryWatchpoint& watchpoint);
+        void RemoveWatchpoint(Address address);
+        std::vector<MemoryWatchpoint> GetWatchpoints() const;
+
+    private:
+        u32 total_size_;
+        std::vector<MemoryRegion> regions_;
+        std::unordered_map<Address, std::unique_ptr<IMemory>> attached_devices_;
+        std::vector<MemoryWatchpoint> watchpoints_;
+        std::unordered_map<Address, Core::MemoryAccessCallback> read_callbacks_;
+        std::unordered_map<Address, Core::MemoryAccessCallback> write_callbacks_;
         
-        // Advanced mirroring with configurable patterns
-        struct MirrorPattern {
-            Address source_start;
-            Address source_end;
-            Address mirror_start;
-            Address mirror_end;
-            u32 repeat_count = 1;
-            u32 stride = 0;
-            bool bidirectional = false;
-        };
-        
-        void AddMirrorPattern(const MirrorPattern& pattern);
-        void RemoveMirrorPattern(Address mirror_start);
-        Address ResolveMirroredAddress(Address address) const;
-        
-        // DMA controller with cycle-accurate timing
-        struct DMAChannel {
-            u8 id;
-            Address source;
-            Address destination;
-            u32 length;
-            s8 source_step = 1;
-            s8 dest_step = 1;
-            bool active = false;
-            bool repeat = false;
-            CycleCount transfer_rate = 1;
-            std::function<void()> completion_callback;
-        };
-        
-        void SetupDMAChannel(u8 channel_id, Address source, Address dest, 
-                           u32 length, CycleCount rate = 1);
-        void StartDMA(u8 channel_id);
-        void StopDMA(u8 channel_id);
-        bool StepDMA(u8 channel_id);
-        void SetDMACallback(u8 channel_id, std::function<void()> callback);
-        
-        // Memory watchpoints for debugging
-        void AddWatchpoint(Address start, Address end, MemoryAccessType types,
-                          std::function<void(Address, u32, MemoryAccessType)> callback);
-        void RemoveWatchpoint(Address start);
-        void EnableWatchpoint(Address start, bool enable);
-        std::vector<MemoryWatchpoint> GetActiveWatchpoints() const;
-        
-        // Cache management with multiple levels
-        struct CacheLevel {
+        // Banking support
+        struct BankInfo {
+            u8 bank_id;
+            Address base_address;
             u32 size;
-            u32 line_size;
-            u32 associativity;
-            std::vector<std::vector<u32>> cache_data;
-            std::vector<std::vector<bool>> valid_bits;
-            std::vector<std::vector<Address>> tag_array;
-            u64 hits = 0;
-            u64 misses = 0;
+            std::vector<u8> data;
         };
+        std::vector<BankInfo> banks_;
+        std::unordered_map<Address, u8> current_banks_;
         
-        void EnableCache(bool enable, u32 level = 1);
-        void FlushCache(u32 level = 0); // 0 = all levels
-        void InvalidateCache(Address address, u32 size = 1, u32 level = 0);
-        CacheLevel* GetCacheLevel(u32 level);
-        f64 GetCacheHitRatio(u32 level) const;
+        // Mirroring support
+        struct MirrorInfo {
+            Address source_start, source_end;
+            Address dest_start, dest_end;
+        };
+        std::vector<MirrorInfo> mirrors_;
         
-        // Memory prefetching for performance
-        void EnablePrefetching(bool enable);
-        void SetPrefetchDistance(u32 distance);
-        void SetPrefetchPattern(Address base, u32 stride, u32 count);
+        Address TranslateAddress(Address address) const;
+        IMemory* FindDevice(Address address);
+        void TriggerWatchpoints(Address address, u32 size, MemoryAccessType type);
         
-        // Memory compression for large regions
-        void EnableCompression(Address start, Address end, bool enable);
-        f64 GetCompressionRatio(Address start, Address end) const;
-        
-        // Performance analysis and statistics
+        mutable std::mutex access_mutex_;
+
+        // Statistics tracking
         struct MemoryStatistics {
-            u64 total_reads = 0;
-            u64 total_writes = 0;
-            u64 cache_hits = 0;
-            u64 cache_misses = 0;
-            u64 tlb_hits = 0;
-            u64 tlb_misses = 0;
-            u64 bank_switches = 0;
-            u64 dma_transfers = 0;
-            u64 watchpoint_triggers = 0;
-            f64 average_access_time = 0.0;
-            std::chrono::nanoseconds total_access_time{0};
-        };
-        
-        MemoryStatistics GetStatistics() const;
-        void ResetStatistics();
-        
-        // Debugging and analysis
-        std::string GetMemoryMap() const;
-        std::vector<u8> DumpRegion(Address start, u32 size) const;
-        void GenerateMemoryReport(const std::string& filename) const;
-        
-        // Memory protection and security
-        void SetMemoryProtection(Address start, Address end, MemoryProtection protection);
-        MemoryProtection GetMemoryProtection(Address address) const;
-        bool CheckAccess(Address address, MemoryAccessType access) const;
-        
-        // Hot-pluggable memory devices
+            std::atomic<u64> total_reads{0};
+            std::atomic<u64> total_writes{0};
+            std::atomic<u64> cache_hits{0};
+            std::atomic<u64> cache_misses{0};
+            std::atomic<u64> tlb_hits{0};
+            std::atomic<u64> tlb_misses{0};
+            std::atomic<u64> page_faults{0};
+            std::atomic<CycleCount> total_access_cycles{0};
+            
+            // Custom copy constructor for atomic members
+            MemoryStatistics() = default;
+            MemoryStatistics(const MemoryStatistics& other) 
+                : total_reads(other.total_reads.load())
+                , total_writes(other.total_writes.load())
+                , cache_hits(other.cache_hits.load())
+                , cache_misses(other.cache_misses.load())
+                , tlb_hits(other.tlb_hits.load())
+                , tlb_misses(other.tlb_misses.load())
+                , page_faults(other.page_faults.load())
+                , total_access_cycles(other.total_access_cycles.load()) {}
+            
+            MemoryStatistics& operator=(const MemoryStatistics& other) {
+                total_reads.store(other.total_reads.load());
+                total_writes.store(other.total_writes.load());
+                cache_hits.store(other.cache_hits.load());
+                cache_misses.store(other.cache_misses.load());
+                tlb_hits.store(other.tlb_hits.load());
+                tlb_misses.store(other.tlb_misses.load());
+                page_faults.store(other.page_faults.load());
+                total_access_cycles.store(other.total_access_cycles.load());
+                return *this;
+            }
+            
+            f64 GetHitRatio() const {
+                u64 total = cache_hits.load() + cache_misses.load();
+                return total > 0 ? static_cast<f64>(cache_hits.load()) / static_cast<f64>(total) : 0.0;
+            }
+            
+            f64 GetAverageAccessTime() const {
+                u64 total = total_reads.load() + total_writes.load();
+                return total > 0 ? static_cast<f64>(total_access_cycles.load()) / static_cast<f64>(total) : 0.0;
+            }
+        } stats_;
+
+        // Device interface for components that need memory access
         class IMemoryDevice {
         public:
             virtual ~IMemoryDevice() = default;
             virtual MemoryAccessResult Read(Address address, u32 size) = 0;
             virtual MemoryAccessResult Write(Address address, u32 value, u32 size) = 0;
+            virtual bool Initialize() = 0;
             virtual void Reset() = 0;
-            virtual std::string GetName() const = 0;
+            virtual std::string GetDeviceName() const = 0;
         };
+
+    public:
+        // Performance and statistics
+        MemoryStatistics GetStatistics() const { return stats_; }
+        void ResetStatistics();
         
-        void AttachDevice(Address start, Address end, std::shared_ptr<IMemoryDevice> device);
-        void DetachDevice(Address start);
-        std::shared_ptr<IMemoryDevice> GetDevice(Address address) const;
+        // Memory device management
+        void AttachDevice(Address base_address, std::unique_ptr<IMemoryDevice> device);
+        void DetachDevice(Address base_address);
         
-    private:
-        // Core memory storage
-        u32 address_space_size_;
-        std::vector<u8> memory_;
-        std::vector<MemoryRegion> regions_;
+        // Advanced features
+        void EnablePrefetching(bool enable);
+        void SetCacheSize(u32 size_kb);
+        void FlushCache();
         
-        // Banking system
-        std::unordered_map<u8, BankController> bank_controllers_;
+        // Save/restore state
+        bool SaveState(std::vector<u8>& state) const;
+        bool LoadState(const std::vector<u8>& state);
         
-        // TLB for fast address translation
-        std::vector<TLBEntry> tlb_;
-        u32 tlb_size_;
-        mutable u64 tlb_access_counter_ = 0;
-        
-        // Mirroring patterns
-        std::vector<MirrorPattern> mirror_patterns_;
-        
-        // DMA channels
-        std::unordered_map<u8, DMAChannel> dma_channels_;
-        
-        // Memory watchpoints
-        std::vector<MemoryWatchpoint> watchpoints_;
-        
-        // Multi-level cache system
-        std::vector<CacheLevel> cache_levels_;
-        bool cache_enabled_ = true;
-        
-        // Prefetching system
-        bool prefetch_enabled_ = false;
-        u32 prefetch_distance_ = 16;
-        std::vector<Address> prefetch_queue_;
-        std::thread prefetch_thread_;
-        std::atomic<bool> prefetch_active_{false};
-        
-        // Memory compression
-        struct CompressionBlock {
-            Address start;
-            Address end;
-            std::vector<u8> compressed_data;
-            bool is_compressed;
-        };
-        std::vector<CompressionBlock> compression_blocks_;
-        
-        // Attached devices
-        struct DeviceMapping {
-            Address start;
-            Address end;
-            std::shared_ptr<IMemoryDevice> device;
-        };
-        std::vector<DeviceMapping> attached_devices_;
-        
-        // Callbacks and hooks
-        std::unordered_map<Address, Core::MemoryAccessCallback> read_callbacks_;
-        std::unordered_map<Address, Core::MemoryAccessCallback> write_callbacks_;
-        
-        // Performance statistics
-        mutable MemoryStatistics stats_;
-        mutable std::chrono::high_resolution_clock::time_point last_access_time_;
+        // Memory compression for save states
+        bool CompressMemory(std::vector<u8>& compressed) const;
+        bool DecompressMemory(const std::vector<u8>& compressed);
         
         // Thread safety
-        mutable std::shared_mutex memory_mutex_;
-        mutable std::atomic<u64> access_counter_{0};
+        void EnableThreadSafety(bool enable);
         
-        // Helper methods
-        Address TranslateAddress(Address virtual_address);
-        bool CheckPermissions(Address address, MemoryAccessType access_type) const;
-        void TriggerWatchpoints(Address address, u32 value, MemoryAccessType access_type);
-        MemoryRegion* FindRegion(Address address);
-        const MemoryRegion* FindRegion(Address address) const;
+        // Memory layout analysis
+        std::vector<std::pair<Address, std::string>> AnalyzeMemoryLayout() const;
+        void PrintMemoryMap() const;
         
-        // Cache implementation
-        bool CacheLookup(Address address, u32& data, u32 level = 1);
-        void CacheStore(Address address, u32 data, u32 level = 1);
-        u32 CalculateCacheIndex(Address address, u32 level) const;
-        u32 CalculateCacheTag(Address address, u32 level) const;
+        // Performance profiling
+        void EnablePerformanceProfiling(bool enable);
+        struct ProfilingData {
+            std::unordered_map<Address, u64> access_counts;
+            std::unordered_map<Address, f64> average_access_times;
+            std::vector<std::pair<Address, u64>> hotspots;
+        };
+        ProfilingData GetProfilingData() const;
         
-        // Prefetching implementation
+    private:
+        // Thread safety
+        mutable std::shared_mutex rw_mutex_;
+        bool thread_safety_enabled_ = false;
+        
+        // Performance profiling
+        bool profiling_enabled_ = false;
+        mutable std::unordered_map<Address, u64> access_profile_;
+        mutable std::unordered_map<Address, CycleCount> timing_profile_;
+        
+        // Prefetching
+        bool prefetching_enabled_ = false;
+        mutable std::thread prefetch_thread_;
+        mutable std::condition_variable prefetch_cv_;
+        mutable std::mutex prefetch_mutex_;
+        mutable bool stop_prefetching_ = false;
+        
         void PrefetchWorker();
-        void AddToPrefetchQueue(Address address);
-        
-        // Compression implementation
-        std::vector<u8> CompressData(const std::vector<u8>& data);
-        std::vector<u8> DecompressData(const std::vector<u8>& compressed_data);
-        CompressionBlock* FindCompressionBlock(Address address);
-        
-        // Memory access timing
-        CycleCount CalculateAccessTiming(Address address, MemoryAccessType access_type, 
-                                       bool cache_hit, bool tlb_hit) const;
-        void UpdateAccessStatistics(CycleCount cycles, bool cache_hit, bool tlb_hit);
+        void UpdateAccessProfile(Address address, CycleCount cycles) const;
     };
-    
+
     /**
-     * @brief ROM memory implementation
+     * @brief ROM (Read-Only Memory) implementation
      */
     class ROM : public IMemory {
     public:
-        explicit ROM(u32 size);
         explicit ROM(const std::vector<u8>& data);
+        explicit ROM(std::vector<u8>&& data);
         ~ROM() override = default;
         
-        // Load ROM data
-        bool LoadFromFile(const std::string& file_path);
-        bool LoadFromData(const std::vector<u8>& data);
-        
-        // IMemory implementation (read-only)
+        // IMemory implementation
         MemoryAccessResult Read8(Address address) override;
         MemoryAccessResult Read16(Address address) override;
         MemoryAccessResult Read32(Address address) override;
@@ -498,27 +431,24 @@ namespace Emulator::Memory {
         
         bool MapRegion(const MemoryRegion& region) override { return false; }
         bool UnmapRegion(Address start_address) override { return false; }
-        std::vector<MemoryRegion> GetMappedRegions() const override;
+        std::vector<MemoryRegion> GetMappedRegions() const override { return {}; }
         
         void SetReadCallback(Address address, Core::MemoryAccessCallback callback) override {}
         void SetWriteCallback(Address address, Core::MemoryAccessCallback callback) override {}
         void ClearCallbacks(Address address) override {}
         
-        void Clear() override;
         u32 GetTotalSize() const override;
         bool IsValidAddress(Address address) const override;
         
-        // ROM-specific methods
+        // ROM-specific
         const std::vector<u8>& GetData() const { return data_; }
-        u32 CalculateChecksum() const;
         
     private:
         std::vector<u8> data_;
-        bool write_protected_ = true;
     };
-    
+
     /**
-     * @brief RAM memory implementation
+     * @brief RAM (Random Access Memory) implementation
      */
     class RAM : public IMemory {
     public:
@@ -539,17 +469,16 @@ namespace Emulator::Memory {
         
         bool MapRegion(const MemoryRegion& region) override { return false; }
         bool UnmapRegion(Address start_address) override { return false; }
-        std::vector<MemoryRegion> GetMappedRegions() const override;
+        std::vector<MemoryRegion> GetMappedRegions() const override { return {}; }
         
         void SetReadCallback(Address address, Core::MemoryAccessCallback callback) override {}
         void SetWriteCallback(Address address, Core::MemoryAccessCallback callback) override {}
         void ClearCallbacks(Address address) override {}
         
-        void Clear() override;
         u32 GetTotalSize() const override;
         bool IsValidAddress(Address address) const override;
         
-        // RAM-specific methods
+        // RAM-specific
         void Fill(u8 value);
         std::vector<u8>& GetData() { return data_; }
         const std::vector<u8>& GetData() const { return data_; }

@@ -231,6 +231,11 @@ namespace Emulator::CPU {
         bool LoadState(const std::vector<Core::u8>& state) override;
         size_t GetStateSize() const override;
         
+        // Register interface implementation
+        Core::u32 GetRegister(const std::string& name) const override;
+        void SetRegister(const std::string& name, Core::u32 value) override;
+        std::vector<std::string> GetRegisterNames() const override;
+        
         // Template-specific accessors
         RegisterFileType& GetRegisters() { return registers_; }
         const RegisterFileType& GetRegisters() const { return registers_; }

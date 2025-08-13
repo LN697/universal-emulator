@@ -166,9 +166,9 @@ namespace Emulator::JIT {
     };
     
     /**
-     * @brief Execution profiler for adaptive optimization
+     * @brief Basic execution profiler for JIT optimization
      */
-    class ExecutionProfiler {
+    class BasicExecutionProfiler {
     public:
         struct ProfileData {
             Core::u64 execution_count = 0;
@@ -179,7 +179,7 @@ namespace Emulator::JIT {
             std::unordered_map<Core::Address, Core::u32> branch_counts;
         };
         
-        ExecutionProfiler();
+        BasicExecutionProfiler();
         
         void RecordExecution(Core::Address address, Core::CycleCount cycles);
         void RecordBranch(Core::Address from, Core::Address to);
@@ -276,7 +276,7 @@ namespace Emulator::JIT {
         std::unique_ptr<IBinaryTranslator> translator_;
         std::unique_ptr<INativeCodeGenerator> generator_;
         std::unique_ptr<CodeOptimizer> optimizer_;
-        std::unique_ptr<ExecutionProfiler> profiler_;
+        std::unique_ptr<BasicExecutionProfiler> profiler_;
         std::unique_ptr<CompilationCache> cache_;
         
         CompilerStats stats_;
@@ -347,11 +347,11 @@ namespace Emulator::JIT {
         void SetCacheSize(Core::u32 size);
         
         const JITCompiler::CompilerStats& GetCompilerStats() const;
-        const ExecutionProfiler& GetProfiler() const { return *profiler_; }
+        const BasicExecutionProfiler& GetProfiler() const { return *profiler_; }
         
     private:
         std::unique_ptr<JITCompiler> jit_compiler_;
-        std::unique_ptr<ExecutionProfiler> profiler_;
+        std::unique_ptr<BasicExecutionProfiler> profiler_;
         std::function<Core::u8(Core::Address)> memory_callback_;
         
         Core::u32 max_block_size_ = 100;

@@ -256,7 +256,7 @@ private:
     static bool TestComponentSystem() {
         std::cout << "Testing Component System...\n";
         
-        auto system = std::make_unique<Core::EmulatorSystem>("TestSystem");
+        auto system = std::make_unique<Systems::NES::NESSystem>();
         
         // Create a mock component for testing
         class MockComponent : public Core::Component {
