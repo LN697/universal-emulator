@@ -3,13 +3,27 @@
 
 namespace Emulator::Systems::NES {
 
-    NESSystem::NESSystem() {
+    // Simple stub decoder for initialization
+    class StubDecoder : public CPU::IInstructionDecoder {
+    public:
+        DecodedInstruction Decode(Core::u32, Core::Address) override {
+            return DecodedInstruction{};
+        }
+        bool IsValidInstruction(Core::u32) const override { return false; }
+        Core::u8 GetInstructionLength(Core::u32) const override { return 1; }
+    };
+
+    // CPU6502 Implementation
+    CPU6502::CPU6502(Memory::IMemory* memory) 
+        : CPU::GenericCPU<Core::u16, 3, Core::u8>("NES-6502", memory, 
+                                                   std::make_unique<StubDecoder>()) {
+        // TODO: Replace with proper CPU6502Decoder once initialization issue is resolved
+        // Initialize NES-specific CPU state
+    }
+
+    NESSystem::NESSystem() : Core::EmulatorSystem("NES") {
         // Initialize basic NES components
         Initialize();
-    }
-    
-    NESSystem::~NESSystem() {
-        Shutdown();
     }
     
     bool NESSystem::Initialize() {
@@ -19,17 +33,16 @@ namespace Emulator::Systems::NES {
         
         try {
             // Initialize memory subsystem
-            main_memory_ = std::make_unique<Memory::RAM>(0x800); // 2KB main RAM
-            ppu_memory_ = std::make_unique<Memory::RAM>(0x4000); // 16KB PPU memory
+            memory_ = std::make_shared<Memory::MMU>(0x10000); // 64KB NES address space
             
             // Initialize CPU
-            cpu_ = std::make_unique<CPU::CPU6502>("NES-CPU", main_memory_.get());
+            cpu_ = std::make_shared<CPU6502>(memory_.get());
             
             // Initialize PPU (basic setup)
-            // ppu_ = std::make_unique<PPU::PPU>();
+            // ppu_ = std::make_shared<NesPPU>();
             
             // Initialize APU (basic setup)
-            // apu_ = std::make_unique<APU::APU>();
+            // apu_ = std::make_shared<NesAPU>();
             
             is_initialized_ = true;
             return true;
@@ -49,16 +62,16 @@ namespace Emulator::Systems::NES {
     void NESSystem::Shutdown() {
         if (is_initialized_) {
             cpu_.reset();
-            main_memory_.reset();
-            ppu_memory_.reset();
+            memory_.reset();
             is_initialized_ = false;
         }
     }
     
-    void NESSystem::LoadROM(const std::string& rom_path) {
+    bool NESSystem::LoadROM(const std::string& rom_path) {
         // Basic ROM loading implementation
         std::cout << "Loading NES ROM: " << rom_path << std::endl;
         // TODO: Implement actual ROM loading logic
+        return false;
     }
     
     void NESSystem::Step() {
@@ -78,5 +91,12 @@ namespace Emulator::Systems::NES {
         std::cout << "NES JIT " << (enable ? "enabled" : "disabled") << std::endl;
         // TODO: Implement JIT enable/disable logic
     }
+
+    void NESSystem::Run() { /* TODO: Implement */ }
+    void NESSystem::Pause() { /* TODO: Implement */ }
+    void NESSystem::Stop() { /* TODO: Implement */ }
+    void NESSystem::UnloadROM() { /* TODO: Implement */ }
+    bool NESSystem::SaveState(const std::string& file_path) const { return false; }
+    bool NESSystem::LoadState(const std::string& file_path) { return false; }
 
 } // namespace Emulator::Systems::NES

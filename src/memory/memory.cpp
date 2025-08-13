@@ -212,4 +212,68 @@ namespace Emulator::Memory {
         // ROM is read-only
         return false;
     }
+
+    // MMU Implementation
+    MMU::MMU(Core::u32 total_size) : total_size_(total_size) {
+        // Initialize with default main memory
+        main_memory_ = std::make_unique<RAM>(total_size);
+    }
+
+    MemoryAccessResult MMU::Read8(Core::Address address) {
+        // Basic implementation - just pass through to main memory for now
+        if (address < total_size_) {
+            return main_memory_->Read8(address);
+        }
+        
+        MemoryAccessResult result;
+        result.success = false;
+        result.data = 0xFF;
+        result.cycles = 1;
+        return result;
+    }
+
+    MemoryAccessResult MMU::Write8(Core::Address address, Core::u8 value) {
+        // Basic implementation - just pass through to main memory for now
+        if (address < total_size_) {
+            return main_memory_->Write8(address, value);
+        }
+        
+        MemoryAccessResult result;
+        result.success = false;
+        result.data = 0xFF;
+        result.cycles = 1;
+        return result;
+    }
+
+    MemoryAccessResult MMU::Read16(Core::Address address) {
+        return main_memory_->Read16(address);
+    }
+
+    MemoryAccessResult MMU::Read32(Core::Address address) {
+        return main_memory_->Read32(address);
+    }
+
+    MemoryAccessResult MMU::Write16(Core::Address address, Core::u16 value) {
+        return main_memory_->Write16(address, value);
+    }
+
+    MemoryAccessResult MMU::Write32(Core::Address address, Core::u32 value) {
+        return main_memory_->Write32(address, value);
+    }
+
+    bool MMU::ReadBlock(Core::Address address, Core::u8* buffer, Core::u32 size) {
+        return main_memory_->ReadBlock(address, buffer, size);
+    }
+
+    bool MMU::WriteBlock(Core::Address address, const Core::u8* buffer, Core::u32 size) {
+        return main_memory_->WriteBlock(address, buffer, size);
+    }
+
+    Core::u32 MMU::GetTotalSize() const {
+        return total_size_;
+    }
+
+    bool MMU::IsValidAddress(Core::Address address) const {
+        return address < total_size_;
+    }
 }

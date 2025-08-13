@@ -2,6 +2,7 @@
 
 #include "core/component.hpp"
 #include "cpu/cpu_core.hpp"
+#include "cpu/cpu_lr35902.hpp"
 #include "memory/memory.hpp"
 #include "ppu/ppu.hpp"
 #include "apu/apu.hpp"
@@ -491,6 +492,9 @@ namespace Emulator::Systems::GameBoy {
         std::shared_ptr<GameBoyCartridge> cartridge_;
         std::shared_ptr<Timer> timer_;
         std::shared_ptr<Joypad> joypad_;
+        
+        // State
+        bool initialized_ = false;
         
         // Timing
         Core::CycleCount master_clock_ = 0;

@@ -2,7 +2,25 @@
 #include <iostream>
 
 namespace Emulator::Systems::GameBoy {
-    
+
+    // Simple stub decoder for initialization
+    class StubDecoder : public CPU::IInstructionDecoder {
+    public:
+        DecodedInstruction Decode(Core::u32, Core::Address) override {
+            return DecodedInstruction{};
+        }
+        bool IsValidInstruction(Core::u32) const override { return false; }
+        Core::u8 GetInstructionLength(Core::u32) const override { return 1; }
+    };
+
+    // LR35902 CPU Implementation
+    LR35902::LR35902(Memory::IMemory* memory) 
+        : CPU::GenericCPU<Core::u16, 8, Core::u8>("GameBoy-LR35902", memory, 
+                                                    std::make_unique<StubDecoder>()) {
+        // TODO: Replace with proper LR35902Decoder once initialization issue is resolved
+        // Initialize GameBoy-specific CPU state
+    }
+
     GameBoySystem::GameBoySystem() : Core::EmulatorSystem("GameBoy") {
     }
 
@@ -13,15 +31,15 @@ namespace Emulator::Systems::GameBoy {
 
         try {
             // Initialize main components
-            memory_ = std::make_shared<Memory::MMU>();
-            cpu_ = std::make_shared<LR35902>("GameBoy-CPU", memory_.get());
+            memory_ = std::make_shared<Memory::MMU>(0x10000);  // 64KB address space
+            cpu_ = std::make_shared<LR35902>(memory_.get());
             ppu_ = std::make_shared<GameBoyPPU>();
             apu_ = std::make_shared<GameBoyAPU>();
             timer_ = std::make_shared<Timer>();
             joypad_ = std::make_shared<Joypad>();
 
             // Initialize all components
-            if (!memory_->Initialize() || !cpu_->Initialize() || 
+            if (!cpu_->Initialize() || 
                 !ppu_->Initialize() || !apu_->Initialize() ||
                 !timer_->Initialize() || !joypad_->Initialize()) {
                 return false;

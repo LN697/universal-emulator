@@ -263,6 +263,7 @@ namespace Emulator::Memory {
 
     private:
         u32 total_size_;
+        std::unique_ptr<IMemory> main_memory_;
         std::vector<MemoryRegion> regions_;
         std::unordered_map<Address, std::unique_ptr<IMemory>> attached_devices_;
         std::vector<MemoryWatchpoint> watchpoints_;

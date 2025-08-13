@@ -454,6 +454,9 @@ namespace Emulator::Systems::NES {
         std::shared_ptr<Memory::MMU> memory_;
         std::shared_ptr<Cartridge> cartridge_;
         
+        // State
+        bool is_initialized_ = false;
+        
         // Controllers
         std::array<std::shared_ptr<Controller>, 2> controllers_;
         
