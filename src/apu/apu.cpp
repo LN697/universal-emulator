@@ -13,12 +13,6 @@ namespace Emulator::APU {
 
     //==============================================
     // GenericAPU Implementation
-    //=============================================="e "apu/apu.hpp"
-
-namespace Emulator::APU {
-
-    //==============================================
-    // GenericAPU Implementation
     //==============================================
     
     GenericAPU::GenericAPU(const std::string& name, Core::f32 sample_rate)

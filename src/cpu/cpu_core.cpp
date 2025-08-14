@@ -451,6 +451,7 @@ namespace Emulator::CPU {
     
     // Common CPU configurations
     template class GenericCPU<Core::u8, 3, Core::u8>;   // 6502-style (A, X, Y registers)
+    template class GenericCPU<Core::u16, 3, Core::u8>;  // NES 6502 (16-bit registers)
     template class GenericCPU<Core::u16, 6, Core::u8>;  // LR35902-style (AF, BC, DE, HL, SP, PC registers)
     template class GenericCPU<Core::u16, 8, Core::u8>;  // GameBoy LR35902 (8 registers total)
     template class GenericCPU<Core::u32, 16, Core::u32>; // Modern 32-bit CPU

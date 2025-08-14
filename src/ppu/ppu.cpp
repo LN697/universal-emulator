@@ -21,12 +21,6 @@ namespace Emulator::PPU {
 
     //==============================================
     // GenericPPU Implementation
-    //=============================================="e "ppu/ppu.hpp"
-
-namespace Emulator::PPU {
-
-    //==============================================
-    // GenericPPU Implementation
     //==============================================
     
     GenericPPU::GenericPPU(const std::string& name, Core::u32 screen_width, 

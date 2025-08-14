@@ -457,6 +457,7 @@ namespace Emulator::Systems::GameBoy {
         
         void Run() override;
         void Pause() override;
+        void Resume();
         void Step() override;
         void Stop() override;
         
@@ -496,6 +497,12 @@ namespace Emulator::Systems::GameBoy {
         
         // State
         bool initialized_ = false;
+        bool rom_loaded_ = false;
+        bool running_ = false;
+        bool paused_ = false;
+        Core::u64 frame_count_ = 0;
+        std::vector<Core::u8> rom_data_;
+        std::string rom_path;
         
         // Timing
         Core::CycleCount master_clock_ = 0;

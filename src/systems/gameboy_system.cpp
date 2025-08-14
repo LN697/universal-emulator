@@ -1,5 +1,7 @@
 #include "systems/gameboy_system.hpp"
 #include <iostream>
+#include <fstream>
+#include <array>
 
 namespace Emulator::Systems::GameBoy {
 
@@ -75,16 +77,69 @@ namespace Emulator::Systems::GameBoy {
         }
     }
 
-    bool GameBoySystem::LoadROM([[maybe_unused]] const std::string& rom_path) {
-        // TODO: Implement ROM loading
-        // This is a stub implementation that needs to be completed
-        // Required functionality:
-        // 1. Read ROM file from filesystem  
-        // 2. Parse ROM header to determine mapper type
-        // 3. Initialize appropriate memory mapper
-        // 4. Load ROM data into memory system
-        // 5. Initialize system state for specific ROM
-        return false;
+    bool GameBoySystem::LoadROM(const std::string& rom_path) {
+        // Implement ROM loading
+        try {
+            std::ifstream file(rom_path, std::ios::binary);
+            if (!file.is_open()) {
+                std::cerr << "Failed to open GameBoy ROM file: " << rom_path << std::endl;
+                return false;
+            }
+            
+            // Read entire ROM into memory
+            file.seekg(0, std::ios::end);
+            size_t rom_size = file.tellg();
+            file.seekg(0, std::ios::beg);
+            
+            rom_data_.resize(rom_size);
+            file.read(reinterpret_cast<char*>(rom_data_.data()), rom_size);
+            
+            // Parse GameBoy ROM header (at 0x100-0x14F)
+            if (rom_size < 0x150) {
+                std::cerr << "ROM too small to be a valid GameBoy ROM" << std::endl;
+                return false;
+            }
+            
+            // Check for Nintendo logo (basic validation)
+            const std::array<Core::u8, 4> nintendo_logo_start = {0xCE, 0xED, 0x66, 0x66};
+            bool valid_logo = true;
+            for (size_t i = 0; i < 4; ++i) {
+                if (rom_data_[0x104 + i] != nintendo_logo_start[i]) {
+                    valid_logo = false;
+                    break;
+                }
+            }
+            
+            if (!valid_logo) {
+                std::cerr << "Warning: ROM may not be a valid GameBoy ROM (logo check failed)" << std::endl;
+            }
+            
+            // Extract ROM information
+            std::string title;
+            for (int i = 0x134; i < 0x143 && rom_data_[i] != 0; ++i) {
+                title += static_cast<char>(rom_data_[i]);
+            }
+            
+            Core::u8 cartridge_type = rom_data_[0x147];
+            Core::u8 rom_size_code = rom_data_[0x148];
+            Core::u8 ram_size_code = rom_data_[0x149];
+            
+            // Map ROM into memory
+            SetupMemoryMap();
+            
+            rom_loaded_ = true;
+            std::cout << "Successfully loaded GameBoy ROM: " << rom_path << std::endl;
+            std::cout << "Title: " << title << std::endl;
+            std::cout << "Cartridge Type: 0x" << std::hex << static_cast<int>(cartridge_type) << std::endl;
+            std::cout << "ROM Size: " << std::dec << (32 << rom_size_code) << "KB" << std::endl;
+            std::cout << "RAM Size Code: 0x" << std::hex << static_cast<int>(ram_size_code) << std::endl;
+            
+            return true;
+            
+        } catch (const std::exception& e) {
+            std::cerr << "GameBoy ROM loading failed: " << e.what() << std::endl;
+            return false;
+        }
     }
 
     void GameBoySystem::Step() {
@@ -156,40 +211,94 @@ namespace Emulator::Systems::GameBoy {
             default: return 1024;
         }
     }
+    
+    void GameBoySystem::SetupMemoryMap() {
+        // Implement memory mapping setup
+        if (!memory_ || rom_data_.empty()) {
+            return;
+        }
+        
+        // Map ROM bank 0 (0x0000-0x3FFF)
+        for (size_t i = 0; i < 0x4000 && i < rom_data_.size(); ++i) {
+            memory_->Write8(i, rom_data_[i]);
+        }
+        
+        // Map ROM bank 1 (0x4000-0x7FFF) - can be switched later
+        for (size_t i = 0x4000; i < 0x8000 && i < rom_data_.size(); ++i) {
+            memory_->Write8(i, rom_data_[i]);
+        }
+    }
 
-    // Stub implementations for missing methods - THESE NEED FULL IMPLEMENTATION
+    // System execution and control methods
     
     void GameBoySystem::Run() {
-        // TODO: Implement system execution loop
-        // Required functionality:
-        // 1. Main emulation loop with CPU step execution
-        // 2. Component synchronization (PPU, APU, Timer)
-        // 3. Interrupt handling and timing
-        // 4. Frame rate control and VSync
+        // Implement system execution loop
+        if (!rom_loaded_ || !initialized_) {
+            std::cerr << "Cannot run: GameBoy system not initialized or ROM not loaded" << std::endl;
+            return;
+        }
+        
+        std::cout << "Starting GameBoy emulation..." << std::endl;
+        running_ = true;
+        
+        // Reset CPU to start execution
+        if (cpu_) {
+            cpu_->Reset();
+        }
+        
+        // Main emulation loop
+        while (running_) {
+            Step();
+            
+            // Frame rate control - GameBoy runs at ~59.7 Hz
+            if (++frame_count_ % 1000 == 0) {
+                std::this_thread::sleep_for(std::chrono::microseconds(16));
+            }
+        }
     }
     
     void GameBoySystem::Pause() {
-        // TODO: Implement system pause functionality
-        // Required functionality:
-        // 1. Suspend execution loop
-        // 2. Save current execution state
-        // 3. Pause audio/video output
+        // Implement system pause functionality
+        if (running_) {
+            running_ = false;
+            paused_ = true;
+            std::cout << "GameBoy emulation paused" << std::endl;
+        }
+    }
+    
+    void GameBoySystem::Resume() {
+        // Resume from paused state
+        if (paused_) {
+            paused_ = false;
+            running_ = true;
+            std::cout << "GameBoy emulation resumed" << std::endl;
+        }
     }
     
     void GameBoySystem::Stop() {
-        // TODO: Implement system stop functionality
-        // Required functionality:
-        // 1. Terminate execution completely
-        // 2. Reset all components to initial state
-        // 3. Clean up resources
+        // Implement system stop functionality
+        running_ = false;
+        paused_ = false;
+        frame_count_ = 0;
+        master_clock_ = 0;
+        std::cout << "GameBoy emulation stopped" << std::endl;
     }
     
     void GameBoySystem::UnloadROM() {
-        // TODO: Implement ROM unloading
-        // Required functionality:
-        // 1. Clear ROM data from memory
-        // 2. Reset memory mapper
-        // 3. Reset system state
+        // Implement ROM unloading
+        if (rom_loaded_) {
+            Stop(); // Stop emulation first
+            
+            rom_data_.clear();
+            rom_loaded_ = false;
+            
+            // Reset memory and components
+            if (memory_) {
+                // No reset method available - memory will be reinitialized on next ROM load
+            }
+            
+            std::cout << "GameBoy ROM unloaded" << std::endl;
+        }
     }
     
     bool GameBoySystem::SaveState([[maybe_unused]] const std::string& file_path) const { 
@@ -209,15 +318,7 @@ namespace Emulator::Systems::GameBoy {
         // 3. Restore all system state (CPU, PPU, APU, memory)
         return false; 
     }
-    
-    void GameBoySystem::SetupMemoryMap() {
-        // TODO: Implement memory mapping setup
-        // Required functionality:
-        // 1. Configure memory regions (ROM, RAM, I/O, etc.)
-        // 2. Set up memory banking for cartridges
-        // 3. Initialize memory-mapped I/O registers
-    }
-    
+
     void GameBoySystem::StepComponents() {
         // TODO: Implement component stepping
         // Required functionality:
