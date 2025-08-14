@@ -209,7 +209,7 @@ namespace Emulator::JIT {
         void Invalidate(Core::Address address);
         void Clear();
         
-        Core::u32 GetSize() const { return cache_.size(); }
+        Core::u32 GetSize() const { return static_cast<Core::u32>(cache_.size()); }
         Core::u32 GetMaxSize() const { return max_size_; }
         void SetMaxSize(Core::u32 size);
         

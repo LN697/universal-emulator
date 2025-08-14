@@ -430,13 +430,13 @@ namespace Emulator::Memory {
         bool ReadBlock(Address address, u8* buffer, u32 size) override;
         bool WriteBlock(Address address, const u8* buffer, u32 size) override;
         
-        bool MapRegion(const MemoryRegion& region) override { return false; }
-        bool UnmapRegion(Address start_address) override { return false; }
+        bool MapRegion([[maybe_unused]] const MemoryRegion& region) override { return false; }
+        bool UnmapRegion([[maybe_unused]] Address start_address) override { return false; }
         std::vector<MemoryRegion> GetMappedRegions() const override { return {}; }
         
-        void SetReadCallback(Address address, Core::MemoryAccessCallback callback) override {}
-        void SetWriteCallback(Address address, Core::MemoryAccessCallback callback) override {}
-        void ClearCallbacks(Address address) override {}
+        void SetReadCallback([[maybe_unused]] Address address, [[maybe_unused]] Core::MemoryAccessCallback callback) override {}
+        void SetWriteCallback([[maybe_unused]] Address address, [[maybe_unused]] Core::MemoryAccessCallback callback) override {}
+        void ClearCallbacks([[maybe_unused]] Address address) override {}
         
         u32 GetTotalSize() const override;
         bool IsValidAddress(Address address) const override;
@@ -468,13 +468,13 @@ namespace Emulator::Memory {
         bool ReadBlock(Address address, u8* buffer, u32 size) override;
         bool WriteBlock(Address address, const u8* buffer, u32 size) override;
         
-        bool MapRegion(const MemoryRegion& region) override { return false; }
-        bool UnmapRegion(Address start_address) override { return false; }
+        bool MapRegion([[maybe_unused]] const MemoryRegion& region) override { return false; }
+        bool UnmapRegion([[maybe_unused]] Address start_address) override { return false; }
         std::vector<MemoryRegion> GetMappedRegions() const override { return {}; }
         
-        void SetReadCallback(Address address, Core::MemoryAccessCallback callback) override {}
-        void SetWriteCallback(Address address, Core::MemoryAccessCallback callback) override {}
-        void ClearCallbacks(Address address) override {}
+        void SetReadCallback([[maybe_unused]] Address address, [[maybe_unused]] Core::MemoryAccessCallback callback) override {}
+        void SetWriteCallback([[maybe_unused]] Address address, [[maybe_unused]] Core::MemoryAccessCallback callback) override {}
+        void ClearCallbacks([[maybe_unused]] Address address) override {}
         
         u32 GetTotalSize() const override;
         bool IsValidAddress(Address address) const override;

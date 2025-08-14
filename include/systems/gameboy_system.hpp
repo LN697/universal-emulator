@@ -24,6 +24,7 @@ namespace Emulator::Systems::GameBoy {
     class LR35902 : public CPU::GenericCPU<Core::u16, 8, Core::u8> {
     public:
         explicit LR35902(Memory::IMemory* memory);
+        virtual ~LR35902() = default;
         
         // Register indices (16-bit pairs and 8-bit individual)
         enum Registers : size_t {
@@ -303,7 +304,7 @@ namespace Emulator::Systems::GameBoy {
         
         // Timer registers
         Core::u8 ReadDIV() const { return div_register_; }
-        void WriteDIV(Core::u8 value) { div_register_ = 0; div_counter_ = 0; } // Writing resets
+        void WriteDIV([[maybe_unused]] Core::u8 value) { div_register_ = 0; div_counter_ = 0; } // Writing resets
         
         Core::u8 ReadTIMA() const { return tima_register_; }
         void WriteTIMA(Core::u8 value) { tima_register_ = value; }

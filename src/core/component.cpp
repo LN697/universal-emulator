@@ -44,7 +44,7 @@ namespace Emulator::Core {
             current_time - last_frame_time_).count();
         
         if (duration > 0) {
-            frame_rate_ = 1000000.0 / duration; // Convert to Hz
+            frame_rate_ = 1000000.0 / static_cast<double>(duration); // Convert to Hz
         }
         
         last_frame_time_ = current_time;
@@ -53,7 +53,7 @@ namespace Emulator::Core {
         // This is a simplified calculation
         if (total_cycles_ > 0 && duration > 0) {
             cpu_usage_ = (static_cast<double>(total_cycles_) * 1000000.0) / 
-                        (duration * 1000000.0); // Normalize to 0-1 range
+                        (static_cast<double>(duration) * 1000000.0); // Normalize to 0-1 range
             cpu_usage_ = std::min(cpu_usage_, 1.0);
         }
     }

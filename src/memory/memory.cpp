@@ -60,7 +60,7 @@ namespace Emulator::Memory {
         return result;
     }
 
-    MemoryAccessResult ROM::Write8(Core::Address address, Core::u8 value) {
+    MemoryAccessResult ROM::Write8([[maybe_unused]] Core::Address address, [[maybe_unused]] Core::u8 value) {
         MemoryAccessResult result;
         // ROM is read-only, write attempts fail
         result.success = false;
@@ -168,7 +168,7 @@ namespace Emulator::Memory {
         return result;
     }
 
-    MemoryAccessResult ROM::Write16(Core::Address address, Core::u16 value) {
+    MemoryAccessResult ROM::Write16([[maybe_unused]] Core::Address address, [[maybe_unused]] Core::u16 value) {
         MemoryAccessResult result;
         result.success = false; // ROM is read-only
         result.data = 0xFF;
@@ -176,7 +176,7 @@ namespace Emulator::Memory {
         return result;
     }
 
-    MemoryAccessResult ROM::Write32(Core::Address address, Core::u32 value) {
+    MemoryAccessResult ROM::Write32([[maybe_unused]] Core::Address address, [[maybe_unused]] Core::u32 value) {
         MemoryAccessResult result;
         result.success = false; // ROM is read-only
         result.data = 0xFF;
@@ -208,7 +208,7 @@ namespace Emulator::Memory {
         return true;
     }
 
-    bool ROM::WriteBlock(Core::Address address, const Core::u8* buffer, Core::u32 size) {
+    bool ROM::WriteBlock([[maybe_unused]] Core::Address address, [[maybe_unused]] const Core::u8* buffer, [[maybe_unused]] Core::u32 size) {
         // ROM is read-only
         return false;
     }
@@ -275,5 +275,44 @@ namespace Emulator::Memory {
 
     bool MMU::IsValidAddress(Core::Address address) const {
         return address < total_size_;
+    }
+
+    // TODO: Implement complete MMU functionality
+    bool MMU::MapRegion(const MemoryRegion& region [[maybe_unused]]) {
+        // TODO: Implement memory region mapping
+        // This should map a memory region to the MMU's address space
+        // with proper banking, mirroring, and access control
+        return false;
+    }
+
+    bool MMU::UnmapRegion(Core::Address start_address [[maybe_unused]]) {
+        // TODO: Implement memory region unmapping
+        // This should remove a previously mapped region from the address space
+        return false;
+    }
+
+    std::vector<MemoryRegion> MMU::GetMappedRegions() const {
+        // TODO: Return list of currently mapped memory regions
+        // This should provide information about all active memory mappings
+        return {};
+    }
+
+    void MMU::SetReadCallback(Core::Address address [[maybe_unused]], 
+                             Core::MemoryAccessCallback callback [[maybe_unused]]) {
+        // TODO: Implement read callback system
+        // This should register a callback function to be called on memory reads
+        // from specific addresses (useful for memory-mapped I/O)
+    }
+
+    void MMU::SetWriteCallback(Core::Address address [[maybe_unused]], 
+                              Core::MemoryAccessCallback callback [[maybe_unused]]) {
+        // TODO: Implement write callback system
+        // This should register a callback function to be called on memory writes
+        // to specific addresses (useful for memory-mapped I/O)
+    }
+
+    void MMU::ClearCallbacks(Core::Address address [[maybe_unused]]) {
+        // TODO: Implement callback clearing
+        // This should remove any registered callbacks for the specified address
     }
 }

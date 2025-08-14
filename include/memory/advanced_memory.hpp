@@ -62,7 +62,7 @@ namespace Emulator::Memory {
         
     private:
         u64 GetCurrentTime() const {
-            return std::chrono::high_resolution_clock::now().time_since_epoch().count();
+            return static_cast<u64>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
         }
     };
 
@@ -183,12 +183,12 @@ namespace Emulator::Memory {
             
             u64 total_accesses = stats.hit_count + stats.miss_count;
             stats.hit_ratio = total_accesses > 0 ? 
-                static_cast<f64>(stats.hit_count) / total_accesses : 0.0;
+                static_cast<f64>(stats.hit_count) / static_cast<f64>(total_accesses) : 0.0;
             stats.miss_ratio = 1.0 - stats.hit_ratio;
             
             u64 total_prefetches = stats.prefetch_hits + stats.prefetch_misses;
             stats.prefetch_accuracy = total_prefetches > 0 ?
-                static_cast<f64>(stats.prefetch_hits) / total_prefetches : 0.0;
+                static_cast<f64>(stats.prefetch_hits) / static_cast<f64>(total_prefetches) : 0.0;
             
             return stats;
         }
@@ -204,8 +204,8 @@ namespace Emulator::Memory {
     private:
         u32 cache_size_;
         u32 associativity_;
-        u32 num_sets_;
         ReplacementPolicy replacement_policy_;
+        u32 num_sets_;
         PrefetchStrategy prefetch_strategy_ = PrefetchStrategy::SEQUENTIAL;
         bool prefetching_enabled_ = true;
         
@@ -341,14 +341,14 @@ namespace Emulator::Memory {
         CacheLine* SelectRandomVictim(std::vector<CacheLine>& set) {
             static std::random_device rd;
             static std::mt19937 gen(rd());
-            std::uniform_int_distribution<> dis(0, set.size() - 1);
-            return &set[dis(gen)];
+            std::uniform_int_distribution<int> dis(0, static_cast<int>(set.size()) - 1);
+            return &set[static_cast<size_t>(dis(gen))];
         }
         
         void UpdateLRU(std::vector<CacheLine>& set, CacheLine* accessed_line) {
             for (auto& line : set) {
                 if (&line == accessed_line) {
-                    line.lru_position = set.size() - 1; // Most recently used
+                    line.lru_position = static_cast<u32>(set.size()) - 1; // Most recently used
                 } else if (line.lru_position > 0) {
                     line.lru_position--; // Age other lines
                 }
@@ -381,11 +381,11 @@ namespace Emulator::Memory {
         }
         
         u32 ReadFromLine(const CacheLine& line, u32 offset) {
-            return *reinterpret_cast<const u32*>(&line.data[offset & ~3]);
+            return *reinterpret_cast<const u32*>(&line.data[offset & ~static_cast<u32>(3)]);
         }
         
         void WriteToLine(CacheLine& line, u32 offset, u32 data) {
-            *reinterpret_cast<u32*>(&line.data[offset & ~3]) = data;
+            *reinterpret_cast<u32*>(&line.data[offset & ~static_cast<u32>(3)]) = data;
         }
         
         void TriggerPrefetch(Address address, IMemory* backing_memory) {
@@ -429,7 +429,7 @@ namespace Emulator::Memory {
         }
         
         void PrefetchStride(Address address, IMemory* backing_memory) {
-            u32 pc_hash = (address >> 4) & (stride_table_.size() - 1);
+            u32 pc_hash = (address >> 4) & static_cast<u32>(stride_table_.size() - 1);
             
             // Update stride predictor
             auto& entry = prefetch_table_[pc_hash & (prefetch_table_.size() - 1)];
@@ -446,7 +446,7 @@ namespace Emulator::Memory {
             
             // Trigger prefetch if confident
             if (entry.confidence > 2) {
-                Address prefetch_addr = address + entry.stride;
+                Address prefetch_addr = static_cast<Address>(static_cast<s32>(address) + entry.stride);
                 // Perform prefetch similar to sequential
                 PrefetchSequential(prefetch_addr, backing_memory);
             }
@@ -458,7 +458,7 @@ namespace Emulator::Memory {
             PrefetchStride(address, backing_memory);
         }
         
-        void UpdatePrefetchPredictor(Address address) {
+        void UpdatePrefetchPredictor(Address address [[maybe_unused]]) {
             // Update global predictor state
             // This would include more sophisticated ML-based prediction
         }
@@ -593,9 +593,9 @@ namespace Emulator::Memory {
             
             u64 total = stats.l1_hits + stats.l2_hits + stats.misses;
             if (total > 0) {
-                stats.l1_hit_ratio = static_cast<f64>(stats.l1_hits) / total;
-                stats.l2_hit_ratio = static_cast<f64>(stats.l2_hits) / total;
-                stats.overall_hit_ratio = static_cast<f64>(stats.l1_hits + stats.l2_hits) / total;
+                stats.l1_hit_ratio = static_cast<f64>(stats.l1_hits) / static_cast<f64>(total);
+                stats.l2_hit_ratio = static_cast<f64>(stats.l2_hits) / static_cast<f64>(total);
+                stats.overall_hit_ratio = static_cast<f64>(stats.l1_hits + stats.l2_hits) / static_cast<f64>(total);
             }
             
             return stats;
@@ -617,7 +617,7 @@ namespace Emulator::Memory {
         }
         
         u64 GetCurrentTime() const {
-            return std::chrono::high_resolution_clock::now().time_since_epoch().count();
+            return static_cast<u64>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
         }
     };
 
@@ -765,8 +765,8 @@ namespace Emulator::Memory {
             std::lock_guard<std::mutex> lock(dma_mutex_);
             
             DMAStatistics stats;
-            stats.total_transfers = completed_transfers_.size();
-            stats.pending_transfers = pending_transfers_.size();
+            stats.total_transfers = static_cast<u32>(completed_transfers_.size());
+            stats.pending_transfers = static_cast<u32>(pending_transfers_.size());
             
             stats.total_bytes_transferred = 0;
             u64 total_time = 0;
@@ -779,7 +779,7 @@ namespace Emulator::Memory {
             if (stats.total_transfers > 0) {
                 stats.average_transfer_time = total_time / stats.total_transfers;
                 stats.bandwidth_utilization = static_cast<f64>(stats.total_bytes_transferred) / 
-                                             (total_time / 1000000.0); // MB/s
+                                             (static_cast<f64>(total_time) / 1000000.0); // MB/s
             }
             
             return stats;
@@ -884,7 +884,7 @@ namespace Emulator::Memory {
         }
         
         u64 GetCurrentTime() const {
-            return std::chrono::high_resolution_clock::now().time_since_epoch().count();
+            return static_cast<u64>(std::chrono::high_resolution_clock::now().time_since_epoch().count());
         }
     };
 

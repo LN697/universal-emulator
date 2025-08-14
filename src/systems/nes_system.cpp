@@ -92,11 +92,60 @@ namespace Emulator::Systems::NES {
         // TODO: Implement JIT enable/disable logic
     }
 
-    void NESSystem::Run() { /* TODO: Implement */ }
-    void NESSystem::Pause() { /* TODO: Implement */ }
-    void NESSystem::Stop() { /* TODO: Implement */ }
-    void NESSystem::UnloadROM() { /* TODO: Implement */ }
-    bool NESSystem::SaveState(const std::string& file_path) const { return false; }
-    bool NESSystem::LoadState(const std::string& file_path) { return false; }
+    // Stub implementations for missing methods - THESE NEED FULL IMPLEMENTATION
+    
+    void NESSystem::Run() { 
+        // TODO: Implement NES system execution loop
+        // Required functionality:
+        // 1. Main emulation loop with 6502 CPU execution
+        // 2. PPU synchronization (341 cycles per scanline)
+        // 3. APU audio generation and timing
+        // 4. Controller input handling
+        // 5. Frame rate control (60Hz NTSC/50Hz PAL)
+    }
+    
+    void NESSystem::Pause() { 
+        // TODO: Implement NES system pause functionality
+        // Required functionality:
+        // 1. Suspend execution loop
+        // 2. Mute audio output
+        // 3. Preserve current frame state
+    }
+    
+    void NESSystem::Stop() { 
+        // TODO: Implement NES system stop functionality
+        // Required functionality:
+        // 1. Terminate execution completely
+        // 2. Reset CPU, PPU, APU to power-on state
+        // 3. Clear all memory and registers
+    }
+    
+    void NESSystem::UnloadROM() { 
+        // TODO: Implement NES ROM unloading
+        // Required functionality:
+        // 1. Clear ROM data from PRG and CHR memory
+        // 2. Reset mapper state
+        // 3. Clear SRAM/battery backup if present
+    }
+    
+    bool NESSystem::SaveState([[maybe_unused]] const std::string& file_path) const { 
+        // TODO: Implement NES save state functionality
+        // Required functionality:
+        // 1. Serialize CPU state (registers, flags, PC, SP)
+        // 2. Save PPU state (registers, VRAM, OAM, palettes)
+        // 3. Save APU state (channels, registers, counters)
+        // 4. Save memory state (RAM, SRAM, mapper state)
+        return false; 
+    }
+    
+    bool NESSystem::LoadState([[maybe_unused]] const std::string& file_path) { 
+        // TODO: Implement NES load state functionality
+        // Required functionality:
+        // 1. Read and validate state file format
+        // 2. Restore CPU state completely
+        // 3. Restore PPU and APU states
+        // 4. Restore memory and mapper states
+        return false; 
+    }
 
 } // namespace Emulator::Systems::NES

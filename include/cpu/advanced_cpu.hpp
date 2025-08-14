@@ -333,22 +333,22 @@ namespace Emulator::CPU {
             u64 jit_executions = 0;
             
             f64 GetIPC() const {
-                return total_cycles > 0 ? static_cast<f64>(total_instructions) / total_cycles : 0.0;
+                return total_cycles > 0 ? static_cast<f64>(total_instructions) / static_cast<f64>(total_cycles) : 0.0;
             }
             
             f64 GetBranchPredictionAccuracy() const {
                 return branch_instructions > 0 ? 
-                    1.0 - (static_cast<f64>(branch_mispredictions) / branch_instructions) : 1.0;
+                    1.0 - (static_cast<f64>(branch_mispredictions) / static_cast<f64>(branch_instructions)) : 1.0;
             }
             
             f64 GetCacheHitRatio() const {
                 u64 total = cache_hits + cache_misses;
-                return total > 0 ? static_cast<f64>(cache_hits) / total : 1.0;
+                return total > 0 ? static_cast<f64>(cache_hits) / static_cast<f64>(total) : 1.0;
             }
             
             f64 GetJITSpeedup() const {
                 return jit_executions > 0 ? 
-                    static_cast<f64>(jit_executions) / (jit_executions + total_instructions) : 0.0;
+                    static_cast<f64>(jit_executions) / static_cast<f64>(jit_executions + total_instructions) : 0.0;
             }
         };
         

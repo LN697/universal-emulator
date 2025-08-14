@@ -13,14 +13,6 @@ namespace Emulator::Systems::GameBoy {
         Core::u8 GetInstructionLength(Core::u32) const override { return 1; }
     };
 
-    // LR35902 CPU Implementation
-    LR35902::LR35902(Memory::IMemory* memory) 
-        : CPU::GenericCPU<Core::u16, 8, Core::u8>("GameBoy-LR35902", memory, 
-                                                    std::make_unique<StubDecoder>()) {
-        // TODO: Replace with proper LR35902Decoder once initialization issue is resolved
-        // Initialize GameBoy-specific CPU state
-    }
-
     GameBoySystem::GameBoySystem() : Core::EmulatorSystem("GameBoy") {
     }
 
@@ -83,8 +75,15 @@ namespace Emulator::Systems::GameBoy {
         }
     }
 
-    bool GameBoySystem::LoadROM(const std::string& rom_path) {
+    bool GameBoySystem::LoadROM([[maybe_unused]] const std::string& rom_path) {
         // TODO: Implement ROM loading
+        // This is a stub implementation that needs to be completed
+        // Required functionality:
+        // 1. Read ROM file from filesystem  
+        // 2. Parse ROM header to determine mapper type
+        // 3. Initialize appropriate memory mapper
+        // 4. Load ROM data into memory system
+        // 5. Initialize system state for specific ROM
         return false;
     }
 
@@ -124,14 +123,14 @@ namespace Emulator::Systems::GameBoy {
     }
 
     Core::CycleCount Timer::Step(Core::CycleCount cycles) {
-        div_counter_ += cycles;
+        div_counter_ += static_cast<Core::u16>(cycles);
         if (div_counter_ >= 256) {
             div_register_++;
             div_counter_ -= 256;
         }
 
         if (IsTimerEnabled()) {
-            timer_counter_ += cycles;
+            timer_counter_ += static_cast<Core::u16>(cycles);
             Core::u16 frequency = GetTimerFrequency();
             
             while (timer_counter_ >= frequency) {
@@ -158,21 +157,117 @@ namespace Emulator::Systems::GameBoy {
         }
     }
 
-    // Stub implementations for missing methods
-    void GameBoySystem::Run() {}
-    void GameBoySystem::Pause() {}
-    void GameBoySystem::Stop() {}
-    void GameBoySystem::UnloadROM() {}
-    bool GameBoySystem::SaveState(const std::string& file_path) const { return false; }
-    bool GameBoySystem::LoadState(const std::string& file_path) { return false; }
-    void GameBoySystem::SetupMemoryMap() {}
-    void GameBoySystem::StepComponents() {}
-    Core::u8 GameBoySystem::ReadMemory(Core::Address address) { return 0; }
-    void GameBoySystem::WriteMemory(Core::Address address, Core::u8 value) {}
+    // Stub implementations for missing methods - THESE NEED FULL IMPLEMENTATION
+    
+    void GameBoySystem::Run() {
+        // TODO: Implement system execution loop
+        // Required functionality:
+        // 1. Main emulation loop with CPU step execution
+        // 2. Component synchronization (PPU, APU, Timer)
+        // 3. Interrupt handling and timing
+        // 4. Frame rate control and VSync
+    }
+    
+    void GameBoySystem::Pause() {
+        // TODO: Implement system pause functionality
+        // Required functionality:
+        // 1. Suspend execution loop
+        // 2. Save current execution state
+        // 3. Pause audio/video output
+    }
+    
+    void GameBoySystem::Stop() {
+        // TODO: Implement system stop functionality
+        // Required functionality:
+        // 1. Terminate execution completely
+        // 2. Reset all components to initial state
+        // 3. Clean up resources
+    }
+    
+    void GameBoySystem::UnloadROM() {
+        // TODO: Implement ROM unloading
+        // Required functionality:
+        // 1. Clear ROM data from memory
+        // 2. Reset memory mapper
+        // 3. Reset system state
+    }
+    
+    bool GameBoySystem::SaveState([[maybe_unused]] const std::string& file_path) const { 
+        // TODO: Implement save state functionality
+        // Required functionality:
+        // 1. Serialize all system state (CPU, PPU, APU, memory)
+        // 2. Write state data to file
+        // 3. Include version information for compatibility
+        return false; 
+    }
+    
+    bool GameBoySystem::LoadState([[maybe_unused]] const std::string& file_path) { 
+        // TODO: Implement load state functionality
+        // Required functionality:
+        // 1. Read state data from file
+        // 2. Validate state version compatibility
+        // 3. Restore all system state (CPU, PPU, APU, memory)
+        return false; 
+    }
+    
+    void GameBoySystem::SetupMemoryMap() {
+        // TODO: Implement memory mapping setup
+        // Required functionality:
+        // 1. Configure memory regions (ROM, RAM, I/O, etc.)
+        // 2. Set up memory banking for cartridges
+        // 3. Initialize memory-mapped I/O registers
+    }
+    
+    void GameBoySystem::StepComponents() {
+        // TODO: Implement component stepping
+        // Required functionality:
+        // 1. Step CPU for one instruction
+        // 2. Update PPU based on CPU cycles
+        // 3. Update APU and Timer components
+        // 4. Handle component synchronization
+    }
+    
+    Core::u8 GameBoySystem::ReadMemory([[maybe_unused]] Core::Address address) { 
+        // TODO: Implement memory read through memory map
+        // Required functionality:
+        // 1. Route reads to appropriate memory region
+        // 2. Handle memory-mapped I/O registers
+        // 3. Apply banking and mirroring rules
+        return 0; 
+    }
+    
+    void GameBoySystem::WriteMemory([[maybe_unused]] Core::Address address, [[maybe_unused]] Core::u8 value) {
+        // TODO: Implement memory write through memory map
+        // Required functionality:
+        // 1. Route writes to appropriate memory region  
+        // 2. Handle memory-mapped I/O registers
+        // 3. Apply banking and write protection rules
+    }
 
-    // Timer stubs for interface compliance
-    bool Timer::SaveState(std::vector<Core::u8>& state) const { return false; }
-    bool Timer::LoadState(const std::vector<Core::u8>& state) { return false; }
-    size_t Timer::GetStateSize() const { return sizeof(*this); }
+    // Timer stubs for interface compliance - THESE NEED FULL IMPLEMENTATION
+    bool Timer::SaveState([[maybe_unused]] std::vector<Core::u8>& state) const { 
+        // TODO: Implement timer state saving
+        // Required functionality:
+        // 1. Serialize timer registers (DIV, TIMA, TMA, TAC)
+        // 2. Save internal counter states
+        // 3. Include overflow and interrupt states
+        return false; 
+    }
+    
+    bool Timer::LoadState([[maybe_unused]] const std::vector<Core::u8>& state) { 
+        // TODO: Implement timer state loading
+        // Required functionality:
+        // 1. Deserialize timer registers
+        // 2. Restore internal counter states
+        // 3. Validate state data integrity
+        return false; 
+    }
+    
+    size_t Timer::GetStateSize() const { 
+        // TODO: Calculate actual state size based on timer data
+        // Should include: div_register_, tima_register_, tma_register_, 
+        // tac_register_, div_counter_, timer_counter_, timer_enabled_
+        return sizeof(*this); 
+    }
 
 } // namespace Emulator::Systems::GameBoy

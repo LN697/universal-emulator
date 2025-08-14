@@ -24,7 +24,7 @@ namespace Emulator::Core {
         
         // Execution methods
         virtual CycleCount Step(CycleCount cycles) = 0;
-        virtual void SyncWithCPU(CycleCount cpu_cycles) {}
+        virtual void SyncWithCPU([[maybe_unused]] CycleCount cpu_cycles) {}
         
         // State management
         virtual bool SaveState(std::vector<u8>& state) const = 0;
@@ -33,8 +33,8 @@ namespace Emulator::Core {
         
         // Debugging and inspection
         virtual std::string GetDebugInfo() const { return name_; }
-        virtual void SetBreakpoint(Address address) {}
-        virtual void ClearBreakpoint(Address address) {}
+        virtual void SetBreakpoint([[maybe_unused]] Address address) {}
+        virtual void ClearBreakpoint([[maybe_unused]] Address address) {}
         
         // Component information
         const std::string& GetName() const { return name_; }

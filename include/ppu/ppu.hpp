@@ -89,7 +89,7 @@ namespace Emulator::PPU {
         const std::array<Color, COLORS_PER_PALETTE>& GetPalette(Core::u8 palette_id) const;
         
         void Reset();
-        Core::u32 GetPaletteCount() const { return palettes_.size(); }
+        Core::u32 GetPaletteCount() const { return static_cast<Core::u32>(palettes_.size()); }
         
     private:
         std::vector<std::array<Color, COLORS_PER_PALETTE>> palettes_;
@@ -109,7 +109,7 @@ namespace Emulator::PPU {
         bool WriteBlock(Core::Address address, const Core::u8* buffer, Core::u32 size);
         
         void Clear();
-        Core::u32 GetSize() const { return data_.size(); }
+        Core::u32 GetSize() const { return static_cast<Core::u32>(data_.size()); }
         
         // Pattern table access (for tiles)
         Tile GetTile(Core::u16 tile_id, Core::Address pattern_table_base) const;

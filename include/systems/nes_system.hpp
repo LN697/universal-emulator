@@ -28,6 +28,7 @@ namespace Emulator::Systems::NES {
     class CPU6502 : public CPU::GenericCPU<Core::u16, 3, Core::u8> {
     public:
         explicit CPU6502(Memory::IMemory* memory);
+        virtual ~CPU6502() = default;
         
         // Register indices
         enum Registers : size_t {
@@ -289,7 +290,7 @@ namespace Emulator::Systems::NES {
         virtual void ClearIRQ() {}
         
         virtual void Reset() = 0;
-        virtual void Step(Core::CycleCount cycles) {}
+        virtual void Step([[maybe_unused]] Core::CycleCount cycles) {}
         
         virtual bool SaveState(std::vector<Core::u8>& state) const = 0;
         virtual bool LoadState(const std::vector<Core::u8>& state) = 0;

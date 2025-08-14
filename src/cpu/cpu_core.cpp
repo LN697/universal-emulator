@@ -22,7 +22,7 @@ namespace Emulator::CPU {
         // Calculate cache hit ratio
         if (stats_.cache_hits + stats_.cache_misses > 0) {
             stats_.cache_hit_ratio = static_cast<Core::f64>(stats_.cache_hits) / 
-                                   (stats_.cache_hits + stats_.cache_misses);
+                                   static_cast<Core::f64>(stats_.cache_hits + stats_.cache_misses);
         }
     }
 
@@ -103,7 +103,7 @@ namespace Emulator::CPU {
         // Execute instruction
         if (decoded.handler) {
             // Update PC before execution (some instructions modify PC)
-            Core::Address old_pc = pc_;
+            Core::Address old_pc [[maybe_unused]] = pc_;
             pc_ += decoded.length;
             
             // Execute the instruction
@@ -452,6 +452,7 @@ namespace Emulator::CPU {
     // Common CPU configurations
     template class GenericCPU<Core::u8, 3, Core::u8>;   // 6502-style (A, X, Y registers)
     template class GenericCPU<Core::u16, 6, Core::u8>;  // LR35902-style (AF, BC, DE, HL, SP, PC registers)
+    template class GenericCPU<Core::u16, 8, Core::u8>;  // GameBoy LR35902 (8 registers total)
     template class GenericCPU<Core::u32, 16, Core::u32>; // Modern 32-bit CPU
     template class GenericCPU<Core::u64, 32, Core::u64>; // Modern 64-bit CPU
 
