@@ -20,9 +20,6 @@
 namespace Emulator::Memory {
     using namespace Core;
 
-    /**
-     * @brief Advanced cache line with compression and prediction
-     */
     struct CacheLine {
         static constexpr u32 LINE_SIZE = 64;
         static constexpr u32 BLOCK_SIZE = 4;
@@ -33,13 +30,12 @@ namespace Emulator::Memory {
         bool dirty = false;
         u64 last_access_time = 0;
         u32 access_count = 0;
-        u8 prediction_state = 0;      // For prefetch prediction
+        u8 prediction_state = 0;
         bool compressed = false;
         u32 compressed_size = 0;
         
-        // LRU and access pattern tracking
         u32 lru_position = 0;
-        std::bitset<16> access_pattern;  // Recent access history
+        std::bitset<16> access_pattern;
         
         bool IsHit(Address address) const {
             return valid && (address & ~(LINE_SIZE - 1)) == tag;

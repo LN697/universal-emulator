@@ -20,9 +20,6 @@
 
 namespace Emulator::JIT {
 
-    /**
-     * @brief Platform-specific executable memory management
-     */
     class ExecutableMemoryManager {
     public:
         static ExecutableMemoryManager& GetInstance() {
@@ -121,7 +118,6 @@ namespace Emulator::JIT {
                 return reg_info.physical_reg;
             }
             
-            // Try to allocate a free register
             if (!free_regs_.empty()) {
                 u32 phys_reg = free_regs_.back();
                 free_regs_.pop_back();
@@ -130,7 +126,6 @@ namespace Emulator::JIT {
                 return phys_reg;
             }
             
-            // Need to spill a register
             u32 victim_reg = SelectVictimRegister(instruction_index);
             SpillRegister(victim_reg);
             
@@ -207,7 +202,6 @@ namespace Emulator::JIT {
         }
         
         u32 SelectVictimRegister(u32 current_instruction) {
-            // Use Belady's optimal algorithm approximation
             u32 best_reg = 0;
             u32 farthest_use = 0;
             
@@ -322,7 +316,6 @@ namespace Emulator::JIT {
             return buffer_;
         }
         
-        // Patch support for forward references
         void MarkPatchPoint(const std::string& label) {
             patch_points_[label] = size_;
         }
@@ -643,24 +636,19 @@ namespace Emulator::JIT {
             return result;
         }
         
-        // Placeholder implementations for remaining optimization passes
         std::vector<IRInstruction> LoopInvariantCodeMotion(const std::vector<IRInstruction>& ir) {
-            // TODO: Implement sophisticated loop analysis and code motion
             return ir;
         }
         
         std::vector<IRInstruction> LoopUnrolling(const std::vector<IRInstruction>& ir) {
-            // TODO: Implement loop unrolling with cost analysis
             return ir;
         }
         
         std::vector<IRInstruction> Vectorization(const std::vector<IRInstruction>& ir) {
-            // TODO: Implement SIMD vectorization
             return ir;
         }
         
         std::vector<IRInstruction> PeepholeOptimization(const std::vector<IRInstruction>& ir) {
-            // TODO: Implement peephole optimizations
             return ir;
         }
         
