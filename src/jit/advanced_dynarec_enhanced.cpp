@@ -6,6 +6,9 @@
 #include <iomanip>
 #include <cmath>
 #include <numeric>
+#include <cstring>
+#include <unordered_set>
+#include <set>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -263,7 +266,7 @@ namespace Emulator::JIT {
             }
             
             if (buffer_ && size_ > 0) {
-                std::memcpy(new_buffer, buffer_, size_);
+                memcpy(new_buffer, buffer_, size_);
                 ExecutableMemoryManager::GetInstance().FreeExecutableMemory(buffer_, capacity_);
             }
             
@@ -296,14 +299,14 @@ namespace Emulator::JIT {
         
         void EmitBytes(const void* data, u32 count) {
             EnsureSpace(count);
-            std::memcpy(&buffer_[size_], data, count);
+            memcpy(&buffer_[size_], data, count);
             size_ += count;
         }
         
         void Align(u32 alignment) {
             u32 padding = (alignment - (size_ % alignment)) % alignment;
             EnsureSpace(padding);
-            std::memset(&buffer_[size_], 0x90, padding); // NOP padding
+            memset(&buffer_[size_], 0x90, padding); // NOP padding
             size_ += padding;
         }
         
