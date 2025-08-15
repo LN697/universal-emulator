@@ -11,7 +11,7 @@ namespace Emulator::JIT {
         auto& entry = profiles_[address];
         entry.execution_count++;
         entry.total_cycles += cycles;
-        entry.average_cycles = static_cast<Core::f64>(entry.total_cycles) / entry.execution_count;
+        entry.average_cycles = static_cast<Core::f64>(entry.total_cycles) / static_cast<Core::f64>(entry.execution_count);
         
         // Check if this is a hot spot
         entry.is_hot_spot = entry.execution_count >= hot_spot_threshold_;

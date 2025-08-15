@@ -100,14 +100,14 @@ namespace Emulator::CPU {
         irq_pending_ = state;
     }
 
-    void CPU6502::HandleSpecificInterrupt(Core::InterruptType type) {
+    void CPU6502::HandleSpecificInterrupt(Core::InterruptType /* type */) {
         // Check for pending interrupts at the start of each instruction
         if (nmi_edge_) {
             nmi_edge_ = false;
             
             // NMI sequence (7 cycles)
-            Push16(this->pc_);
-            Push8(this->flags_.GetValue() & ~BREAK);
+            Push16(static_cast<u16>(this->pc_));
+            Push8(static_cast<u8>(this->flags_.GetValue() & ~BREAK));
             SetFlag(INTERRUPT, true);
             this->pc_ = ReadMemory16(NMI_VECTOR);
             AddCycles(7);
@@ -116,8 +116,8 @@ namespace Emulator::CPU {
         
         if (irq_pending_ && !GetFlag(INTERRUPT)) {
             // IRQ sequence (7 cycles)
-            Push16(this->pc_);
-            Push8(this->flags_.GetValue() & ~BREAK);
+            Push16(static_cast<u16>(this->pc_));
+            Push8(static_cast<u8>(this->flags_.GetValue() & ~BREAK));
             SetFlag(INTERRUPT, true);
             this->pc_ = ReadMemory16(IRQ_VECTOR);
             AddCycles(7);
@@ -153,7 +153,7 @@ namespace Emulator::CPU {
 
     // Instruction implementations
     void CPU6502::Execute_ADC(u8 operand) {
-        u16 result = GetAccumulator() + operand + (GetFlag(CARRY) ? 1 : 0);
+        u16 result = static_cast<u16>(GetAccumulator() + operand + (GetFlag(CARRY) ? 1 : 0));
         
         // Set overflow flag for signed arithmetic
         bool overflow = ((GetAccumulator() ^ result) & (operand ^ result) & 0x80) != 0;
@@ -228,7 +228,7 @@ namespace Emulator::CPU {
 
     void CPU6502::Execute_BRK() {
         this->pc_++;  // BRK increments PC
-        Push16(this->pc_);
+        Push16(static_cast<u16>(this->pc_));
         Push8(this->flags_.GetValue() | BREAK);
         SetFlag(INTERRUPT, true);
         this->pc_ = ReadMemory16(IRQ_VECTOR);
@@ -316,7 +316,7 @@ namespace Emulator::CPU {
     }
 
     void CPU6502::Execute_JSR(Address addr) {
-        Push16(this->pc_ - 1);  // JSR pushes return address - 1
+        Push16(static_cast<u16>(this->pc_ - 1));  // JSR pushes return address - 1
         this->pc_ = addr;
     }
 
@@ -372,7 +372,7 @@ namespace Emulator::CPU {
     }
 
     void CPU6502::Execute_PLP() {
-        this->flags_.SetValue((Pop8() & ~BREAK) | UNUSED);
+        this->flags_.SetValue(static_cast<u8>((Pop8() & ~BREAK) | UNUSED));
     }
 
     void CPU6502::Execute_ROL(Address addr) {
@@ -408,7 +408,7 @@ namespace Emulator::CPU {
     }
 
     void CPU6502::Execute_RTI() {
-        this->flags_.SetValue((Pop8() & ~BREAK) | UNUSED);
+        this->flags_.SetValue(static_cast<u8>((Pop8() & ~BREAK) | UNUSED));
         this->pc_ = Pop16();
     }
 
@@ -530,7 +530,7 @@ namespace Emulator::CPU {
 
     void CPU6502::Branch(s8 offset) {
         Address old_pc = this->pc_;
-        this->pc_ += offset;
+        this->pc_ = static_cast<Address>(static_cast<s32>(this->pc_) + offset);
         
         // Branch instructions take an extra cycle
         AddCycles(1);
@@ -557,7 +557,7 @@ namespace Emulator::CPU {
 
     // Decoder implementation
     IInstructionDecoder::DecodedInstruction 
-    CPU6502::CPU6502Decoder::Decode(Core::u32 opcode, Core::Address pc) {
+    CPU6502::CPU6502Decoder::Decode(Core::u32 opcode, Core::Address /* pc */) {
         DecodedInstruction decoded;
         
         if (opcode >= 256) {

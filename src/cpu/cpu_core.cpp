@@ -127,7 +127,7 @@ namespace Emulator::CPU {
 
     template<typename RegisterType, size_t RegisterCount, typename FlagType>
     void GenericCPU<RegisterType, RegisterCount, FlagType>::Push8(Core::u8 value) {
-        WriteMemory8(stack_pointer_, value);
+        WriteMemory8(static_cast<Core::Address>(stack_pointer_), value);
         stack_pointer_--;
     }
 
@@ -140,7 +140,7 @@ namespace Emulator::CPU {
     template<typename RegisterType, size_t RegisterCount, typename FlagType>
     Core::u8 GenericCPU<RegisterType, RegisterCount, FlagType>::Pop8() {
         stack_pointer_++;
-        return ReadMemory8(stack_pointer_);
+        return ReadMemory8(static_cast<Core::Address>(stack_pointer_));
     }
 
     template<typename RegisterType, size_t RegisterCount, typename FlagType>

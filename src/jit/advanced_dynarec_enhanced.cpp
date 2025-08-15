@@ -46,7 +46,7 @@ namespace Emulator::JIT {
             return memory;
         }
         
-        void FreeExecutableMemory(void* memory, u32 size) {
+        void FreeExecutableMemory(void* memory, u32 /* size */) {
             if (!memory) return;
             
             std::lock_guard<std::mutex> lock(mutex_);
@@ -171,8 +171,8 @@ namespace Emulator::JIT {
         
         u32 GetRegisterCount() const { return static_cast<u32>(register_map_.size()); }
         u32 GetSpillCount() const {
-            return std::count_if(register_map_.begin(), register_map_.end(),
-                               [](const auto& pair) { return pair.second.is_spilled; });
+            return static_cast<u32>(std::count_if(register_map_.begin(), register_map_.end(),
+                               [](const auto& pair) { return pair.second.is_spilled; }));
         }
         
         static constexpr u32 INVALID_REG = 0xFFFFFFFF;
@@ -201,7 +201,7 @@ namespace Emulator::JIT {
             physical_regs_[physical_reg] = virtual_reg;
         }
         
-        u32 SelectVictimRegister(u32 current_instruction) {
+        u32 SelectVictimRegister(u32 /* current_instruction */) {
             u32 best_reg = 0;
             u32 farthest_use = 0;
             
@@ -592,7 +592,7 @@ namespace Emulator::JIT {
         std::vector<IRInstruction> GlobalValueNumbering(const std::vector<IRInstruction>& ir) {
             std::vector<IRInstruction> result;
             std::unordered_map<std::string, u32> value_map;
-            u32 next_value_number = 1;
+            // u32 next_value_number = 1;  // Currently unused but reserved for future use
             
             for (const auto& instr : ir) {
                 if (instr.is_pure && !instr.HasSideEffects()) {
@@ -628,7 +628,7 @@ namespace Emulator::JIT {
                     
                     // Convert call + return to tail call
                     result[i].opcode = IROpcode::TAIL_CALL;
-                    result.erase(result.begin() + i + 1);
+                    result.erase(result.begin() + static_cast<s64>(i + 1));
                     last_stats_.tail_calls_optimized++;
                 }
             }
@@ -653,7 +653,7 @@ namespace Emulator::JIT {
         }
         
         std::vector<IRInstruction> BranchOptimization(const std::vector<IRInstruction>& ir,
-                                                     const AdvancedExecutionProfiler::DetailedProfileData& profile) {
+                                                     const AdvancedExecutionProfiler::DetailedProfileData& /* profile */) {
             // TODO: Implement profile-guided branch optimizations
             return ir;
         }
@@ -858,9 +858,9 @@ namespace Emulator::JIT {
         if (execution_count == 0) return 1.0;
         
         // Simplified speedup calculation
-        f64 interpreter_time = average_cycles_per_execution * execution_count;
-        f64 jit_time = (compilation_time.count() / 1e9) + 
-                       (average_cycles_per_execution * 0.2 * execution_count); // Assume 5x speedup
+        f64 interpreter_time = static_cast<f64>(average_cycles_per_execution) * static_cast<f64>(execution_count);
+        f64 jit_time = static_cast<f64>(compilation_time.count()) / 1e9 + 
+                       (static_cast<f64>(average_cycles_per_execution) * 0.2 * static_cast<f64>(execution_count)); // Assume 5x speedup
         
         return interpreter_time / std::max(jit_time, 1.0);
     }

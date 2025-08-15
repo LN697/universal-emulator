@@ -230,7 +230,7 @@ namespace Emulator::JIT {
         
         // Cost estimation for register allocation
         u32 GetRegisterPressure() const {
-            return uses_registers.count() + defines_registers.count();
+            return static_cast<u32>(uses_registers.count() + defines_registers.count());
         }
         
         // Memory access pattern analysis
@@ -295,7 +295,7 @@ namespace Emulator::JIT {
         }
         
         u32 GetRegisterPressure() const {
-            return live_in_registers.count();
+            return static_cast<u32>(live_in_registers.count());
         }
     };
 

@@ -130,7 +130,7 @@ private:
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
         
-        Core::f64 bandwidth = (test_size * 1000000.0) / (duration.count() * 1024.0 * 1024.0);
+        Core::f64 bandwidth = (test_size * 1000000.0) / (static_cast<Core::f64>(duration.count()) * 1024.0 * 1024.0);
         std::cout << "  Sequential Write: " << bandwidth << " MB/s\n";
         
         // Sequential read benchmark
@@ -142,7 +142,7 @@ private:
         end = std::chrono::high_resolution_clock::now();
         duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
         
-        bandwidth = (test_size * 1000000.0) / (duration.count() * 1024.0 * 1024.0);
+        bandwidth = (test_size * 1000000.0) / (static_cast<Core::f64>(duration.count()) * 1024.0 * 1024.0);
         std::cout << "  Sequential Read:  " << bandwidth << " MB/s\n";
     }
     
@@ -165,7 +165,7 @@ private:
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
         
-        Core::f64 mips = (instruction_count * 1000000.0) / (duration.count() * 1000000.0);
+        Core::f64 mips = (instruction_count * 1000000.0) / (static_cast<Core::f64>(duration.count()) * 1000000.0);
         std::cout << "  Simulated Performance: " << mips << " MIPS\n";
     }
     
@@ -186,14 +186,14 @@ private:
             }
             
             // Simulate code generation
-            volatile Core::u32 generated_size = fake_code.size() * 4;
+            volatile Core::u32 generated_size = static_cast<Core::u32>(fake_code.size() * 4);
             (void)generated_size;
         }
         
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start);
         
-        Core::f64 compile_rate = (compile_iterations * 1000000.0) / duration.count();
+        Core::f64 compile_rate = (compile_iterations * 1000000.0) / static_cast<Core::f64>(duration.count());
         std::cout << "  Compilation Rate: " << compile_rate << " blocks/second\n";
     }
 };

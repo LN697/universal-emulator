@@ -62,12 +62,12 @@ namespace Emulator::Systems::NES {
         std::cout << "NESSystem stub EnableJIT(" << enable << ") called\n";
     }
 
-    bool NESSystem::SaveState(const std::string& file_path) const {
+    bool NESSystem::SaveState(const std::string& /* file_path */) const {
         std::cout << "NESSystem stub SaveState() called\n";
         return false;
     }
 
-    bool NESSystem::LoadState(const std::string& file_path) {
+    bool NESSystem::LoadState(const std::string& /* file_path */) {
         std::cout << "NESSystem stub LoadState() called\n";
         return false;
     }
@@ -123,12 +123,12 @@ namespace Emulator::Systems::GameBoy {
         std::cout << "GameBoySystem stub UnloadROM() called\n";
     }
 
-    bool GameBoySystem::SaveState(const std::string& file_path) const {
+    bool GameBoySystem::SaveState(const std::string& /* file_path */) const {
         std::cout << "GameBoySystem stub SaveState() called\n";
         return false;
     }
 
-    bool GameBoySystem::LoadState(const std::string& file_path) {
+    bool GameBoySystem::LoadState(const std::string& /* file_path */) {
         std::cout << "GameBoySystem stub LoadState() called\n";
         return false;
     }

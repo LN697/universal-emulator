@@ -458,7 +458,7 @@ namespace Emulator::CPU {
             
             // Record in trace if enabled
             if (tracer_enabled_) {
-                RecordTrace(duration.count());
+                RecordTrace(static_cast<Core::u32>(duration.count()));
             }
         }
         

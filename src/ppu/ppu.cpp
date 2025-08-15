@@ -127,13 +127,13 @@ namespace Emulator::PPU {
     Core::u8 VRAM::GetNameTableEntry(Core::u16 x, Core::u16 y, Core::Address name_table_base) const {
         // Assuming 32x30 name table
         if (x >= 32 || y >= 30) return 0;
-        Core::Address address = name_table_base + (y * 32 + x);
+        Core::Address address = name_table_base + static_cast<Core::Address>(y * 32 + x);
         return Read(address);
     }
     
     void VRAM::SetNameTableEntry(Core::u16 x, Core::u16 y, Core::Address name_table_base, Core::u8 tile_id) {
         if (x >= 32 || y >= 30) return;
-        Core::Address address = name_table_base + (y * 32 + x);
+        Core::Address address = name_table_base + static_cast<Core::Address>(y * 32 + x);
         Write(address, tile_id);
     }
     

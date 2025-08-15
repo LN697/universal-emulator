@@ -117,7 +117,7 @@ namespace Emulator::CPU {
         else if (name == "DE") SetDE(static_cast<u16>(value));
         else if (name == "HL") SetHL(static_cast<u16>(value));
         else if (name == "PC") this->pc_ = static_cast<Address>(value);
-        else if (name == "SP") this->stack_pointer_ = static_cast<Address>(value);
+        else if (name == "SP") this->stack_pointer_ = static_cast<u16>(value);
         else if (name == "IE") interrupt_enable_ = static_cast<u8>(value);
         else if (name == "IF") interrupt_flag_ = static_cast<u8>(value);
     }
@@ -145,7 +145,7 @@ namespace Emulator::CPU {
         return ss.str();
     }
 
-    void CPULR35902::HandleSpecificInterrupt(Core::InterruptType type) {
+    void CPULR35902::HandleSpecificInterrupt(Core::InterruptType /* type */) {
         CheckInterrupts();
     }
 
@@ -223,7 +223,7 @@ namespace Emulator::CPU {
         ime_delay_ = false;
         
         // Push PC onto stack and jump to vector
-        Push16(this->pc_);
+        Push16(static_cast<u16>(this->pc_));
         this->pc_ = vector;
         
         // Interrupt service takes 5 cycles
@@ -232,7 +232,7 @@ namespace Emulator::CPU {
 
     // Register accessors
     u8 CPULR35902::GetRegister8(RegisterIndex8 reg) const {
-        return registers_.byte_regs[reg / 2].low + registers_.byte_regs[reg / 2].high * (reg % 2);
+        return static_cast<u8>(registers_.byte_regs[reg / 2].low + registers_.byte_regs[reg / 2].high * (reg % 2));
     }
 
     void CPULR35902::SetRegister8(RegisterIndex8 reg, u8 value) {
@@ -253,9 +253,9 @@ namespace Emulator::CPU {
 
     void CPULR35902::SetFlag(Flags flag, bool value) {
         if (value) {
-            SetF(GetF() | flag);
+            SetF(static_cast<u8>(GetF() | flag));
         } else {
-            SetF(GetF() & ~flag);
+            SetF(static_cast<u8>(GetF() & ~flag));
         }
     }
 
@@ -289,8 +289,8 @@ namespace Emulator::CPU {
 
     void CPULR35902::WriteWord(Address addr, u16 value) {
         // Game Boy writes words little-endian with 2 separate accesses
-        WriteByte(addr, value & 0xFF);
-        WriteByte(addr + 1, (value >> 8) & 0xFF);
+        WriteByte(addr, static_cast<u8>(value & 0xFF));
+        WriteByte(addr + 1, static_cast<u8>((value >> 8) & 0xFF));
     }
 
     // Stack operations
@@ -306,8 +306,8 @@ namespace Emulator::CPU {
     }
 
     void CPULR35902::Push16(u16 value) {
-        Push8((value >> 8) & 0xFF);  // High byte first
-        Push8(value & 0xFF);         // Low byte second
+        Push8(static_cast<u8>((value >> 8) & 0xFF));  // High byte first
+        Push8(static_cast<u8>(value & 0xFF));         // Low byte second
     }
 
     u16 CPULR35902::Pop16() {
@@ -403,13 +403,13 @@ namespace Emulator::CPU {
 
     void CPULR35902::Execute_JR_s8() {
         s8 offset = static_cast<s8>(ReadByte(this->pc_ + 1));
-        this->pc_ += offset;
+        this->pc_ = static_cast<Address>(static_cast<s32>(this->pc_) + offset);
         AddCycles(3);
     }
 
     void CPULR35902::Execute_CALL_n16() {
         Address addr = ReadWord(this->pc_ + 1);
-        Push16(this->pc_ + 3);  // Return address after this instruction
+        Push16(static_cast<u16>(this->pc_ + 3));  // Return address after this instruction
         this->pc_ = addr;
         AddCycles(6);
     }
@@ -670,7 +670,7 @@ namespace Emulator::CPU {
         // BIT n, r8 - Test bit n in register r8
         for (int bit = 0; bit < 8; ++bit) {
             for (int reg = 0; reg < 8; ++reg) {
-                u8 opcode = 0x40 + (bit * 8) + reg;
+                u8 opcode = static_cast<u8>(0x40 + (bit * 8) + reg);
                 std::string reg_name = (reg == 7) ? "A" : 
                                      (reg == 0) ? "B" : 
                                      (reg == 1) ? "C" : 
@@ -683,13 +683,13 @@ namespace Emulator::CPU {
                     "BIT " + std::to_string(bit) + "," + reg_name,
                     (reg == 6) ? MEMORY_HL : BIT_OPERATION,
                     2,
-                    (reg == 6) ? 3 : 2,  // (HL) takes extra cycle
-                    (reg == 6) ? 3 : 2,
+                    static_cast<u8>((reg == 6) ? 3 : 2),  // (HL) takes extra cycle
+                    static_cast<u8>((reg == 6) ? 3 : 2),
                     [this, bit, reg](){
                         if (reg == 6) {
-                            cpu_->Execute_BIT_n_HL(bit);
+                            cpu_->Execute_BIT_n_HL(static_cast<u8>(bit));
                         } else {
-                            cpu_->Execute_BIT_n_r8(bit, static_cast<RegisterIndex8>(reg));
+                            cpu_->Execute_BIT_n_r8(static_cast<u8>(bit), static_cast<RegisterIndex8>(reg));
                         }
                     }
                 };
